@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// The blue line. Each step sends one wave along it, and a finger can pluck
-/// it like a string. The wave gives way wherever the line is disturbed. Matches mac/public/line.js.
+/// it like a string. The wave gives way wherever the line is disturbed.
 struct StepLine: View {
     /// Steps per second. Zero lets the line settle flat.
     let pace: Double
