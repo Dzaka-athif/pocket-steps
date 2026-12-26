@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// The blue line. Each step sends one wave along it, and a finger can pluck
-/// it like a string. Matches mac/public/line.js.
+/// it like a string. The wave gives way wherever the line is disturbed. Matches mac/public/line.js.
 struct StepLine: View {
     /// Steps per second. Zero lets the line settle flat.
     let pace: Double
@@ -52,7 +52,7 @@ struct StepLine: View {
             isPaused = false
             guard pace == 0 else { return }
             // Long enough for a pluck to die away.
-            try? await Task.sleep(for: .seconds(6))
+            try? await Task.sleep(for: .seconds(7))
             if !Task.isCancelled, !line.isTouched { isPaused = true }
         }
         .accessibilityHidden(true)
@@ -66,20 +66,26 @@ private final class LineMotion {
     private static let wavelength = 220.0
     private static let tension = 900.0 // how fast a pluck travels, in points per second
     private static let pullBack = 40.0
-    private static let damping = 2.4
+    private static let damping = 2.0
     private static let smoothing = 40.0 // takes out jagged ripples quickly
+    // Where the line is moved this far, it goes slack and stops carrying the wave.
+    private static let slackAt = 14.0 // points
+    private static let slacken = 18.0 // how quickly that happens, per second
+    private static let tighten = 1.4 // how quickly the wave comes back
     // Always step by the same amount. Uneven steps feed energy into the line
     // until it flies off the screen.
     private static let step = 1.0 / 480
     private static let nudge = 3.0 // smaller moves are a shaking hand
     private static let flick = 500.0 // points per second; faster than this strikes instead of catching
-    private static let lively = 40.0 // wave height when a walk starts or the line is plucked
+    private static let strength = 1.5 // how much of a flick's speed the line takes on
+    private static let lively = 40.0 // wave height when a walk starts
     private static let calm = 24.0 // wave height once it has been going for a while
 
     private var middle = 0.0
     private var offset: [Double] = []
     private var velocity: [Double] = []
     private var push: [Double] = []
+    private var slack: [Double] = [] // 0 carries the wave in full, 1 not at all
     private var owed = 0.0
     private var travelled = 0.0
     private var speed = 0.0
@@ -109,6 +115,7 @@ private final class LineMotion {
         offset = Array(repeating: 0, count: count)
         velocity = offset
         push = offset
+        slack = offset
     }
 
     /// A still picture for Reduce Motion: a wave means you're moving.
@@ -153,16 +160,14 @@ private final class LineMotion {
         touchedAt = now
         let isTooFar = abs(reach(of: point)) > room
         if isHeld {
-            livelyUntil = now.addingTimeInterval(3)
             if isTooFar { isHeld = false }
             return isTooFar
         }
         // One pass strikes once, even if the line swings back into it.
         guard hasCrossed, now.timeIntervalSince(struckAt) > 0.2 else { return false }
-        livelyUntil = now.addingTimeInterval(3)
         if speed >= Self.flick {
             struckAt = now
-            strike(at: point.x, force: (moved < 0 ? -1 : 1) * min(max(speed * 0.35, 150), 2200) * room / 110)
+            strike(at: point.x, force: (moved < 0 ? -1 : 1) * min(max(speed * Self.strength, 700), 2400) * room / 110)
             return true
         }
         isHeld = !isTooFar
@@ -180,7 +185,8 @@ private final class LineMotion {
     private func isBelow(_ point: CGPoint) -> Bool { reach(of: point) > offset[nearest(point.x)] }
 
     private func wave(_ x: Double) -> Double {
-        min(middle * 0.6, Self.calm + (Self.lively - Self.calm) * liveliness) * min(1, speed / 1.2) * sin((x / Self.wavelength + travelled) * 2 * .pi)
+        let carried = slack.isEmpty ? 1 : 1 - slack[nearest(x)]
+        return carried * min(middle * 0.6, Self.calm + (Self.lively - Self.calm) * liveliness) * min(1, speed / 1.2) * sin((x / Self.wavelength + travelled) * 2 * .pi)
     }
 
     /// How far a point is from where the line would be if left alone.
@@ -210,13 +216,15 @@ private final class LineMotion {
         for i in 0...end {
             velocity[i] += push[i] * Self.step
             offset[i] += velocity[i] * Self.step
+            let loose = min(1, abs(offset[i]) / Self.slackAt)
+            slack[i] += (loose - slack[i]) * (loose > slack[i] ? Self.slacken : Self.tighten) * Self.step
         }
         guard isHeld, let finger else { return }
         // Rounded like a fingertip.
         let center = nearest(finger.x), reach = reach(of: finger)
         for i in max(0, center - 4)...min(end, center + 4) {
             let away = (Double(i) * Self.gap - finger.x) / 24
-            offset[i] += (reach * (1 - 0.12 * away * away) - offset[i]) * 0.2
+            offset[i] += (reach * (1 - 0.07 * away * away) - offset[i]) * 0.2
             velocity[i] = 0
         }
     }

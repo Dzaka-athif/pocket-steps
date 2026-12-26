@@ -33,3 +33,13 @@ test('a held line follows the pointer, then settles when let go', () => {
   for (let i = 0; i < 400; i++) string.advance(frames[i % frames.length]);
   assert.ok(string.isResting());
 });
+
+test('a pluck stops the line carrying the wave, which then comes back', () => {
+  const string = createString(68);
+  assert.equal(string.slackAt(200), 0);
+  string.strike(200, 1300);
+  for (let i = 0; i < 18; i++) string.advance(1 / 60);
+  assert.ok(string.slackAt(200) > 0.8, `only ${string.slackAt(200)} slack after a pluck`);
+  for (let i = 0; i < 240; i++) string.advance(1 / 60);
+  assert.ok(string.slackAt(200) < 0.15, `still ${string.slackAt(200)} slack after 4 seconds`);
+});

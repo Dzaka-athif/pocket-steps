@@ -1,10 +1,11 @@
 // The blue line. Each step sends one wave along it, and the pointer can pluck
-// it like a string. The two movements are added together.
+// it like a string. The wave gives way wherever the string is disturbed, then
+// builds up again.
 
 import { GAP, createString } from '/string.js';
 
 const WAVE = 260; // pixels between crests
-const LIVELY = 44; // wave height when a walk starts or the line is plucked
+const LIVELY = 44; // wave height when a walk starts
 const CALM = 26; // wave height once it has been going for a while
 const LIVELY_MS = 10_000;
 const HOLD_MS = 1200; // a mouse left resting on the line lets go; a finger has to lift
@@ -13,7 +14,7 @@ const TAP_MS = 250;
 const NUDGE = 3; // smaller moves are a shaking desk, not a person
 const REBOUND_MS = 200; // one pass strikes once, even if the line swings back into it
 const FLICK = 500; // pixels per second; faster than this strikes instead of catching
-const PLAYFUL = 2500; // faster than anyone moves to reach a button
+const STRENGTH = 1.5; // how much of a flick's speed the line takes on
 const BREAK_AT = 0.62; // where the line parts, across its width
 const BREAK_WIDTH = 72;
 
@@ -44,7 +45,7 @@ export function createLine(svg) {
   const room = () => clamp(middle - 6, 0, 110);
   const wave = (x) => {
     const height = Math.min(middle * 0.6, CALM + (LIVELY - CALM) * lively) * (1 + 0.15 * swell);
-    return height * Math.min(1, speed / 1.2) * Math.sin((x / WAVE + travelled) * Math.PI * 2);
+    return (1 - string.slackAt(x)) * height * Math.min(1, speed / 1.2) * Math.sin((x / WAVE + travelled) * Math.PI * 2);
   };
   // How far a point is from where the line would be if left alone.
   const reach = ({ x, y }) => y - middle - wave(x);
@@ -139,15 +140,13 @@ export function createLine(svg) {
     pointer = locate(event);
     touchedAt = pointer.at;
     held = Math.abs(reach(pointer) - string.at(pointer.x)) < GRAB;
-    if (!held) return;
-    livelyUntil = pointer.at + 3000;
-    start();
+    if (held) start();
   });
   addEventListener('pointerup', (event) => {
     if (event.pointerType !== 'touch' || !event.isPrimary) return;
     // A tap doesn't pull the line far enough to see, so pluck it instead.
     const isTap = held && pointer.at === touchedAt && performance.now() - touchedAt < TAP_MS;
-    if (isTap) strike(pointer.x, 900);
+    if (isTap) strike(pointer.x, 1300);
     letGo();
   });
   addEventListener('pointercancel', letGo);
@@ -161,7 +160,6 @@ export function createLine(svg) {
     if (!before) return;
 
     if (held) {
-      livelyUntil = now.at + 3000;
       // Pulled too far: it slips off and rings.
       if (Math.abs(reach(now)) > room()) held = false;
       return;
@@ -173,11 +171,9 @@ export function createLine(svg) {
     // Resting first doesn't make the move that follows any slower.
     const seconds = clamp(now.at - before.at, 1, 40) / 1000;
     const pace = Math.hypot(now.x - before.x, now.y - before.y) / seconds;
-    // Crossing the line on the way to something else shouldn't wake it up.
-    if (touchedAt !== null || pace < FLICK || pace > PLAYFUL) livelyUntil = now.at + 3000;
     if (pace >= FLICK) {
       struckAt = now.at;
-      strike(now.x, Math.sign(now.y - before.y) * clamp(pace * 0.35, 150, 2200));
+      strike(now.x, Math.sign(now.y - before.y) * clamp(pace * STRENGTH, 700, 2400));
     } else held = Math.abs(reach(now)) <= room();
     start();
   });
@@ -205,7 +201,7 @@ export function createLine(svg) {
     },
     /** New steps really arrived. */
     lift() {
-      isSwelling = true;
+      isSwelling = !isStill;
     },
     /** One clear note, for the start or end of something. */
     ring() {

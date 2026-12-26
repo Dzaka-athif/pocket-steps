@@ -32,13 +32,14 @@ The count, what it is, whether it's live, then the line running edge to edge, wi
 ## Motion
 
 - One wave per step, at the last pace the phone reported. Long, smooth curves: it should feel like a stride, not a heart monitor.
-- Waves are tall for the first 10 seconds and after a pluck, then ease to a calmer height, so an hour in the corner of your eye stays comfortable. They lift slightly when new steps really arrive.
+- Plucking wins over the wave. Where the line is disturbed it goes slack and swings freely, and the wave builds back over about 3 seconds. It must never ride through a pluck unchanged: that feels stiff.
+- Waves are tall for the first 10 seconds, then ease to a calmer height, so an hour in the corner of your eye stays comfortable. They lift slightly when new steps really arrive.
 - The line settles flat when no new steps arrive for 6 seconds. It rings once when a phone connects and when a walk ends.
 - A slow pointer catches the line. A fast one strikes it, harder the faster it goes. Moves under 3 pixels are ignored: a walking pad shakes the desk.
 - A finger catches the line where it lands and holds it until it lifts. On the web page, a tap plucks it.
 - Ease every change, however small. Anything that jumps in a single frame looks like lag.
 - "Pause the line", in Options, stops the waves without stopping the plucking.
-- Pull the line too far and it slips off and rings, then calms down in about 2 seconds. The iPhone adds a light tap.
+- Pull the line too far and it slips off and rings, then calms down in about 3 seconds. The iPhone adds a light tap.
 - The count changes only when real steps arrive. Never animate it to look more live than it is.
 - With Reduce Motion on, the line is still: wavy while walking, flat when stopped.
 
