@@ -7,6 +7,7 @@
   --ember: #ff6a42;
   --edge: clamp(1.25rem, 4vw, 3.5rem);
   --count: min(25.5vw, 40svh);
+  --stand: min(32vw, 40svh); /* room kept for the number at its largest, so the horizon never jumps */
   --horizon: 50svh; /* where the ground starts, set by landscape.js */
   --dawn: 0; /* warmth of the light behind the hills, 0 to 1 */
 }
@@ -28,21 +29,20 @@ body {
 }
 
 /* Light behind the hills. It warms up as the steps add up. */
-body::before, body::after {
-  content: '';
-  position: fixed;
+.sky, .sky::before, .sky::after { position: fixed; inset: 0; pointer-events: none; }
+.sky {
   z-index: 0;
-  inset: 0;
-  pointer-events: none;
-}
-body::before {
   background:
-    radial-gradient(60vmax 22svh at 50% var(--horizon), rgb(255 104 60 / calc(0.95 * var(--dawn))), rgb(255 63 36 / calc(0.6 * var(--dawn))) 35%, rgb(255 63 36 / 0) 85%),
-    radial-gradient(90vmax 46svh at 50% var(--horizon), rgb(35 72 255 / 0.55), rgb(24 54 210 / 0.36) 30%, rgb(14 32 130 / 0.16) 62%, rgb(5 7 18 / 0));
+    radial-gradient(38vmax 9svh at 50% var(--horizon), color-mix(in srgb, #ffc9a8 calc(var(--dawn) * 100%), #7f9bff), color-mix(in srgb, rgb(255 160 120 / 0.55) calc(var(--dawn) * 100%), rgb(100 130 255 / 0.5)) 30%, color-mix(in srgb, rgb(255 110 80 / 0.16) calc(var(--dawn) * 100%), rgb(70 100 255 / 0.15)) 62%, transparent),
+    radial-gradient(62vmax 24svh at 50% var(--horizon), rgb(255 104 60 / calc(0.9 * var(--dawn))), rgb(255 63 36 / calc(0.5 * var(--dawn))) 38%, rgb(255 63 36 / 0) 88%),
+    radial-gradient(90vmax 48svh at 50% var(--horizon), rgb(35 72 255 / 0.6), rgb(24 54 210 / 0.36) 30%, rgb(14 32 130 / 0.16) 62%, rgb(5 7 18 / 0));
+  transition: opacity 300ms ease;
 }
-body:has(.stale)::before { opacity: 0.35; }
+body:has(.stale) .sky { opacity: 0.35; }
 /* A little grain, or the dark blues show up as stripes. */
-body::after { background: url('/grain.svg'); }
+.sky::before { content: ''; background: url('/grain.svg') 0 0 / 128px; }
+/* A wave has reached the horizon. */
+.sky::after { content: ''; opacity: 0; background: radial-gradient(70vmax 34svh at 50% var(--horizon), color-mix(in srgb, #ffd2b0 calc(var(--dawn) * 100%), #a9bcff), rgb(120 140 255 / 0.25) 40%, transparent 85%); }
 
 /* The canvas sits in front of the number, so peaks can rise over its feet. */
 #land { position: fixed; z-index: 2; inset: 0; width: 100%; height: 100%; touch-action: pinch-zoom; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
@@ -60,7 +60,10 @@ h1 { font-weight: 700; text-wrap: balance; }
 /* Sized so "12,345" fits the width, and never takes over a short window. */
 .count {
   display: flex;
+  align-items: flex-end;
   width: max-content;
+  height: var(--stand);
+  transform-origin: 0 100%;
   font-size: var(--count);
   font-weight: 800;
   font-style: italic;
@@ -69,24 +72,28 @@ h1 { font-weight: 700; text-wrap: balance; }
   font-variant-numeric: tabular-nums;
   transition: color 300ms ease;
 }
-body::before { transition: opacity 300ms ease; }
 .short { --count: min(32vw, 40svh); }
 .long { --count: min(20vw, 40svh); }
 /* A leading 1 has empty space on its left, so pull it in line with the words above. */
 .one { margin-inline-start: -0.09em; }
-/* Each digit rolls in its own slot. The clip leaves room for the lean. */
-.count > span { position: relative; display: block; clip-path: inset(0.06em -0.2em 0.02em -0.2em); }
-.count > .mark { clip-path: none; }
+/* Each digit rolls in its own slot, and fades at its edges. The padding leaves room for the lean. */
+.count > span { position: relative; display: block; }
+.count > .digit {
+  padding-inline: 0.2em;
+  margin-inline: -0.2em;
+  -webkit-mask: linear-gradient(transparent 1%, #000 13%, #000 89%, transparent 99%);
+  mask: linear-gradient(transparent 1%, #000 13%, #000 89%, transparent 99%);
+}
 .count > span > span { display: block; }
-.count .gone { position: absolute; inset: 0; }
+.count .gone { position: absolute; inset: 0 0.2em; }
 .stale .count { color: #7f89b3; }
 .walk { --caption: clamp(1.125rem, 1rem + 0.7vw, 1.625rem); }
 .unit { display: block; font-size: var(--caption); font-weight: 600; line-height: 1.3; letter-spacing: -0.01em; }
-.walk { display: flex; flex-direction: column; }
+.walk { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 0.75rem; }
 .walk h1 { display: contents; }
 .unit { order: 1; }
 .state { order: 2; min-height: 1.3em; color: var(--quiet); font-size: var(--caption); line-height: 1.3; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }
-.count { order: 3; margin-top: 0.02em; }
+.count { order: 3; flex: none; margin-inline-end: 100%; }
 .state.live { color: var(--ember); }
 
 .waiting { display: flex; flex-wrap: wrap; align-items: center; gap: clamp(1.5rem, 4vw, 4rem); }
@@ -104,13 +111,15 @@ body::before { transition: opacity 300ms ease; }
 strong { font-weight: 600; }
 
 .space { flex: 1 1 0px; min-height: 9rem; }
-.waiting:has(.code:not([hidden])) ~ .space { min-height: 5rem; }
+.waiting:has(.code:not([hidden])) ~ .space { min-height: 2rem; }
 
-footer { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 1rem 2.5rem; min-height: 3.5rem; }
+footer { display: flex; flex-wrap: wrap; align-items: end; align-items: last baseline; justify-content: space-between; gap: 1rem 2.5rem; min-height: 3.5rem; }
 dl { display: flex; flex-wrap: wrap; gap: 0.75rem 2.5rem; }
 dt { color: var(--quiet); font-size: 0.875rem; }
 dd { font-variant-numeric: tabular-nums; }
 .stats dd { font-size: 1.75rem; font-weight: 600; line-height: 1.2; letter-spacing: -0.02em; }
+/* Fits 1:23:45, so the others don't shift when the first hour is up. */
+.stats > :first-child { min-width: 6.4rem; }
 .stats.stale dd { color: var(--quiet); }
 
 button { width: fit-content; padding: 0.5rem 0; border: 0; background: none; color: var(--quiet); font: inherit; text-align: start; cursor: pointer; }
@@ -146,10 +155,13 @@ footer button { margin-inline-start: auto; font-size: 0.875rem; }
   dl { gap: 0.75rem 1rem; }
   footer { gap: 0.75rem 1rem; }
   .stats dd { font-size: 1.375rem; }
+  .stats > :first-child { min-width: 5rem; }
+  /* Clears the stats, which reach all the way across. */
+  .panel { bottom: 5.75rem; }
 }
 /* A short strip beside your work. */
 @media (max-height: 48rem) {
-  :root { --count: min(25.5vw, 34svh); }
+  :root { --count: min(25.5vw, 34svh); --stand: min(32vw, 34svh); }
   .short { --count: min(32vw, 34svh); }
   .long { --count: min(20vw, 34svh); }
   .space { min-height: 4.5rem; }
@@ -157,8 +169,7 @@ footer button { margin-inline-start: auto; font-size: 0.875rem; }
 @media (max-height: 32rem) {
   header { display: none; }
   main { padding-top: 0; }
-  .walk { --caption: 1.125rem; display: grid; grid-template-columns: auto 1fr; column-gap: 0.75rem; }
-  .count { grid-column: 1 / -1; }
+  .walk { --caption: 1.125rem; }
   .problem { bottom: 4.5rem; padding: 0.5rem 0.75rem; font-size: 1rem; }
   .space { min-height: 3.5rem; }
   .waiting button { margin-top: 0.5rem; }
@@ -168,6 +179,6 @@ footer button { margin-inline-start: auto; font-size: 0.875rem; }
   .problem { border: 1px solid; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .count, body::before { transition: none; }
+  .count, .sky { transition: none; }
   #still { display: none; }
 }
