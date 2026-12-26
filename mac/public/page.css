@@ -6,24 +6,26 @@
   --blue: light-dark(#1342ff, #8fa6ff);
   --faded: light-dark(#6f82d1, #5468b8);
   --edge: clamp(1.25rem, 4vw, 3.5rem);
-  --count: min(25vw, 42vh);
+  --count: min(25vw, 42svh);
 }
 * { box-sizing: border-box; margin: 0; }
 [hidden] { display: none !important; }
-html { background: var(--paper); }
+html { background: var(--paper); overscroll-behavior: none; }
 ::selection { background: var(--blue); color: var(--paper); }
 
+/* svh is the space a phone's browser really leaves, with its toolbars showing.
+   The line takes up whatever is left over, so the page never needs to scroll. */
 body {
-  min-height: 100vh;
+  min-height: 100svh;
   display: flex;
   flex-direction: column;
-  padding: clamp(1rem, 3vh, 2.25rem) var(--edge);
+  padding: clamp(1rem, 3svh, 2.25rem) var(--edge);
   overflow-x: clip;
   color: var(--ink);
   font: 1rem/1.5 -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
 }
 
-main { flex: 1; display: flex; flex-direction: column; padding-top: clamp(0.75rem, 4vh, 3rem); }
+main { flex: 1; display: flex; flex-direction: column; padding-top: clamp(0.75rem, 4svh, 3rem); }
 
 h1 { font-weight: 700; text-wrap: balance; }
 
@@ -38,7 +40,7 @@ h1 { font-weight: 700; text-wrap: balance; }
   font-variant-numeric: tabular-nums;
   transition: color 200ms ease;
 }
-.long { --count: min(19.5vw, 42vh); }
+.long { --count: min(19.5vw, 42svh); }
 /* A leading 1 has empty space on its left, so pull it in line with the words below. */
 .one { margin-inline-start: -0.11em; }
 .stale .count { color: var(--faded); }
@@ -56,7 +58,7 @@ h1 { font-weight: 700; text-wrap: balance; }
 .waiting button { margin-top: 1.25rem; }
 .waiting:has(.code:not([hidden])) h1 { font-size: clamp(2.25rem, 5vw, 4.5rem); }
 /* Codes only scan well dark on light, so this looks the same in dark mode. */
-.code { flex: none; width: min(20rem, 100%, 60vh); border-radius: 0.75rem; background: #fbfbfb; fill: #1342ff; shape-rendering: crispEdges; }
+.code { flex: none; width: min(20rem, 100%, 60svh); border-radius: 0.75rem; background: #fbfbfb; fill: #1342ff; shape-rendering: crispEdges; }
 
 /* On a light page the code's own border is invisible, so line up what you see. */
 @media (prefers-color-scheme: light) { .code { margin-inline-start: -1rem; } }
@@ -73,6 +75,9 @@ strong { font-weight: 600; }
   min-height: 9rem;
   margin-inline: calc(-1 * var(--edge));
   overflow: visible;
+  touch-action: pinch-zoom; /* a finger here plucks the line instead of scrolling */
+  user-select: none;
+  -webkit-user-select: none;
   fill: none;
   stroke: var(--blue);
   stroke-width: 6;
@@ -94,9 +99,9 @@ footer button { margin-inline-start: auto; font-size: 0.875rem; }
 .waiting button { color: var(--blue); }
 
 .panel {
-  inset: auto var(--edge) clamp(3.75rem, 9vh, 5.25rem) auto;
+  inset: auto var(--edge) clamp(3.75rem, 9svh, 5.25rem) auto;
   width: min(19rem, 100% - 2 * var(--edge));
-  max-height: calc(100vh - 5rem);
+  max-height: calc(100svh - 5rem);
   padding: 0.75rem 1.25rem 1.25rem;
   overflow: auto;
   border: 1px solid color-mix(in srgb, var(--quiet) 45%, transparent);
@@ -123,8 +128,8 @@ footer button { margin-inline-start: auto; font-size: 0.875rem; }
 }
 /* A short strip beside your work. */
 @media (max-height: 48rem) {
-  :root { --count: min(25vw, 32vh); }
-  .long { --count: min(19.5vw, 32vh); }
+  :root { --count: min(25vw, 32svh); }
+  .long { --count: min(19.5vw, 32svh); }
   .line { min-height: 4.5rem; }
 }
 @media (max-height: 32rem) {

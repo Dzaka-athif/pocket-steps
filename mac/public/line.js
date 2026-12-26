@@ -7,7 +7,9 @@ const WAVE = 260; // pixels between crests
 const LIVELY = 44; // wave height when a walk starts or the line is plucked
 const CALM = 26; // wave height once it has been going for a while
 const LIVELY_MS = 10_000;
-const HOLD_MS = 1200; // a pointer left resting on the line lets go
+const HOLD_MS = 1200; // a mouse left resting on the line lets go; a finger has to lift
+const GRAB = 32; // how close to the line a finger has to land to catch it
+const TAP_MS = 250;
 const NUDGE = 3; // smaller moves are a shaking desk, not a person
 const REBOUND_MS = 200; // one pass strikes once, even if the line swings back into it
 const FLICK = 500; // pixels per second; faster than this strikes instead of catching
@@ -28,6 +30,7 @@ export function createLine(svg) {
   let lively = 1; // 1 is full height, 0 is calm
   let livelyUntil = 0;
   let swell = 0; // a small lift when new steps arrive
+  let isSwelling = false;
   let isStill = false; // waves stop travelling, but plucking still works
   let isBroken = false;
   let parting = 0; // 0 is whole, 1 is fully apart
@@ -35,6 +38,7 @@ export function createLine(svg) {
   let frame = null;
   let pointer = null; // { x, y, at }, updated only by real moves
   let held = false;
+  let touchedAt = null; // when a finger landed, or null for a mouse
   let struckAt = -Infinity;
 
   const room = () => clamp(middle - 6, 0, 110);
@@ -73,6 +77,7 @@ export function createLine(svg) {
     speed = target;
     lively = 0;
     swell = 0;
+    isSwelling = false;
     parting = isBroken ? 1 : 0;
     draw();
   }
@@ -85,11 +90,6 @@ export function createLine(svg) {
       return;
     }
     const isCalm = !held && string.isResting();
-    // The wave alone looks the same at 60 frames a second, and costs half as much.
-    if (isCalm && last !== null && now - last < 12) {
-      frame = requestAnimationFrame(tick);
-      return;
-    }
     // Browsers pause this in hidden tabs, so never try to catch up.
     const seconds = last === null ? 0 : Math.min((now - last) / 1000, 0.05);
     last = now;
@@ -99,10 +99,12 @@ export function createLine(svg) {
     };
     speed = ease(speed, target, 4);
     lively = ease(lively, now < livelyUntil ? 1 : 0, now < livelyUntil ? 4 : 1);
-    swell = ease(swell, 0, 2.5);
+    // Rises quickly but never at once, which would look like a stutter.
+    swell = ease(swell, isSwelling ? 1 : 0, isSwelling ? 8 : 2.5);
+    if (swell > 0.9) isSwelling = false;
     parting = ease(parting, isBroken ? 1 : 0, 7);
     if (!isStill) travelled += speed * seconds;
-    if (held && now - pointer.at > HOLD_MS) held = false;
+    if (held && touchedAt === null && now - pointer.at > HOLD_MS) held = false;
     string.advance(seconds, held ? { x: pointer.x, reach: reach(pointer) } : null);
     draw();
     const isSettled = speed === target && lively === 0 && swell === 0 && parting === (isBroken ? 1 : 0);
@@ -121,10 +123,38 @@ export function createLine(svg) {
     start();
   };
 
-  addEventListener('pointermove', (event) => {
-    if (reduced.matches || !middle) return;
+  const locate = (event) => {
     const box = svg.getBoundingClientRect();
-    const now = { x: event.clientX - box.left, y: event.clientY - box.top, at: performance.now() };
+    return { x: event.clientX - box.left, y: event.clientY - box.top, at: performance.now() };
+  };
+  const letGo = () => {
+    held = false;
+    pointer = null;
+    touchedAt = null;
+  };
+
+  // A mouse is always somewhere, but a finger arrives, so it can land on the line.
+  addEventListener('pointerdown', (event) => {
+    if (event.pointerType !== 'touch' || !event.isPrimary || reduced.matches || !middle) return;
+    pointer = locate(event);
+    touchedAt = pointer.at;
+    held = Math.abs(reach(pointer) - string.at(pointer.x)) < GRAB;
+    if (!held) return;
+    livelyUntil = pointer.at + 3000;
+    start();
+  });
+  addEventListener('pointerup', (event) => {
+    if (event.pointerType !== 'touch' || !event.isPrimary) return;
+    // A tap doesn't pull the line far enough to see, so pluck it instead.
+    const isTap = held && pointer.at === touchedAt && performance.now() - touchedAt < TAP_MS;
+    if (isTap) strike(pointer.x, 900);
+    letGo();
+  });
+  addEventListener('pointercancel', letGo);
+
+  addEventListener('pointermove', (event) => {
+    if (reduced.matches || !middle || !event.isPrimary) return;
+    const now = locate(event);
     const before = pointer;
     if (before && Math.hypot(now.x - before.x, now.y - before.y) < NUDGE) return;
     pointer = now;
@@ -138,22 +168,21 @@ export function createLine(svg) {
     }
     // Both ends are compared with the line as it is now, so a wave passing a
     // pointer that isn't moving never counts as crossing it.
-    if (isBelow(before) === isBelow(now) || now.x < 0 || now.x > box.width) return;
+    if (isBelow(before) === isBelow(now) || now.x < 0 || now.x > svg.clientWidth) return;
     if (now.at - struckAt < REBOUND_MS) return;
     // Resting first doesn't make the move that follows any slower.
     const seconds = clamp(now.at - before.at, 1, 40) / 1000;
     const pace = Math.hypot(now.x - before.x, now.y - before.y) / seconds;
     // Crossing the line on the way to something else shouldn't wake it up.
-    if (pace < FLICK || pace > PLAYFUL) livelyUntil = now.at + 3000;
+    if (touchedAt !== null || pace < FLICK || pace > PLAYFUL) livelyUntil = now.at + 3000;
     if (pace >= FLICK) {
       struckAt = now.at;
       strike(now.x, Math.sign(now.y - before.y) * clamp(pace * 0.35, 150, 2200));
     } else held = Math.abs(reach(now)) <= room();
     start();
   });
-  document.documentElement.addEventListener('pointerleave', () => {
-    held = false;
-    pointer = null;
+  document.documentElement.addEventListener('pointerleave', (event) => {
+    if (event.pointerType !== 'touch') letGo();
   });
 
   new ResizeObserver(() => {
@@ -176,7 +205,7 @@ export function createLine(svg) {
     },
     /** New steps really arrived. */
     lift() {
-      swell = 1;
+      isSwelling = true;
     },
     /** One clear note, for the start or end of something. */
     ring() {

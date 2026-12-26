@@ -27,7 +27,7 @@ The system font (San Francisco), so there is nothing to license or load.
 
 ## Layout
 
-The count, what it is, whether it's live, then the line running edge to edge, with lots of empty space around it. On the Mac, time, pace and today's total sit at the bottom, with everything else behind one "Options" button. On the iPhone they sit under the count, above the button. A half-height window shrinks the count, and a shorter one also drops the app's name. Both still show everything. No cards, shadows, gradients or drawings.
+The count, what it is, whether it's live, then the line running edge to edge, with lots of empty space around it. On the Mac, time, pace and today's total sit at the bottom, with everything else behind one "Options" button. On the iPhone they sit under the count, above the button. A half-height window shrinks the count, and a shorter one also drops the app's name. Both still show everything. The page always fits the screen without scrolling: the line gives up its space first. No cards, shadows, gradients or drawings.
 
 ## Motion
 
@@ -35,6 +35,8 @@ The count, what it is, whether it's live, then the line running edge to edge, wi
 - Waves are tall for the first 10 seconds and after a pluck, then ease to a calmer height, so an hour in the corner of your eye stays comfortable. They lift slightly when new steps really arrive.
 - The line settles flat when no new steps arrive for 6 seconds. It rings once when a phone connects and when a walk ends.
 - A slow pointer catches the line. A fast one strikes it, harder the faster it goes. Moves under 3 pixels are ignored: a walking pad shakes the desk.
+- A finger catches the line where it lands and holds it until it lifts. On the web page, a tap plucks it.
+- Ease every change, however small. Anything that jumps in a single frame looks like lag.
 - "Pause the line", in Options, stops the waves without stopping the plucking.
 - Pull the line too far and it slips off and rings, then calms down in about 2 seconds. The iPhone adds a light tap.
 - The count changes only when real steps arrive. Never animate it to look more live than it is.
