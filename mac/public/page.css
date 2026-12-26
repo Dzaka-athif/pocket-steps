@@ -1,0 +1,159 @@
+:root {
+  color-scheme: light dark;
+  --paper: light-dark(#fbfbfb, #0a1230);
+  --ink: light-dark(#101218, #eef1ff);
+  --quiet: light-dark(#5f6370, #9aa6d0);
+  --blue: light-dark(#1342ff, #8fa6ff);
+  --faded: light-dark(#6f82d1, #5468b8);
+  --edge: clamp(1.25rem, 4vw, 3.5rem);
+  --count: min(25vw, 42vh);
+}
+* { box-sizing: border-box; margin: 0; }
+[hidden] { display: none !important; }
+html { background: var(--paper); }
+::selection { background: var(--blue); color: var(--paper); }
+
+body {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  padding: clamp(1rem, 3vh, 2.25rem) var(--edge);
+  overflow-x: clip;
+  color: var(--ink);
+  font: 1rem/1.5 -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+}
+
+main { flex: 1; display: flex; flex-direction: column; padding-top: clamp(0.75rem, 4vh, 3rem); }
+
+h1 { font-weight: 700; text-wrap: balance; }
+
+/* Sized so "12,345" fits the width, and never takes over a short window. */
+.count {
+  display: block;
+  color: var(--blue);
+  font-size: var(--count);
+  font-style: italic;
+  line-height: 0.95;
+  letter-spacing: -0.035em;
+  font-variant-numeric: tabular-nums;
+  transition: color 200ms ease;
+}
+.long { --count: min(19.5vw, 42vh); }
+/* A leading 1 has empty space on its left, so pull it in line with the words below. */
+.one { margin-inline-start: -0.11em; }
+.stale .count { color: var(--faded); }
+/* Clears the comma, which hangs below the digits. */
+.walk { --caption: clamp(1.25rem, 1rem + 1vw, 1.75rem); }
+.unit { display: block; margin-top: calc(var(--count) * 0.1); font-size: var(--caption); font-weight: 600; line-height: 1.3; letter-spacing: -0.01em; }
+.state { min-height: 1.3em; color: var(--quiet); font-size: var(--caption); line-height: 1.3; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }
+.stale .state { display: none; }
+
+.waiting { display: flex; flex-wrap: wrap; align-items: center; gap: clamp(1.5rem, 4vw, 4rem); }
+.waiting > div { flex: 1 1 20rem; max-width: 56rem; }
+.waiting h1 { color: var(--blue); font-size: clamp(2.25rem, 7vw, 5.5rem); line-height: 1; letter-spacing: -0.04em; }
+.waiting p { max-width: 42rem; text-wrap: pretty; margin-top: 1.25rem; font-size: 1.25rem; }
+.waiting .connected { margin-top: 0.75rem; color: var(--quiet); }
+.waiting button { margin-top: 1.25rem; }
+.waiting:has(.code:not([hidden])) h1 { font-size: clamp(2.25rem, 5vw, 4.5rem); }
+/* Codes only scan well dark on light, so this looks the same in dark mode. */
+.code { flex: none; width: min(20rem, 100%, 60vh); border-radius: 0.75rem; background: #fbfbfb; fill: #1342ff; shape-rendering: crispEdges; }
+
+/* On a light page the code's own border is invisible, so line up what you see. */
+@media (prefers-color-scheme: light) { .code { margin-inline-start: -1rem; } }
+
+.problem { align-self: start; max-width: 100%; margin-top: 0.75rem; padding: 0.75rem 1rem; border-radius: 0.625rem; background: var(--ink); color: var(--paper); font-size: 1.125rem; line-height: 1.4; }
+.walk[hidden] ~ .problem { margin-top: 0; }
+.problem span { font-variant-numeric: tabular-nums; }
+strong { font-weight: 600; }
+
+.line {
+  flex: 1 1 0px;
+  display: block;
+  width: calc(100% + 2 * var(--edge));
+  min-height: 9rem;
+  margin-inline: calc(-1 * var(--edge));
+  overflow: visible;
+  fill: none;
+  stroke: var(--blue);
+  stroke-width: 6;
+  stroke-linejoin: round;
+  transition: stroke 200ms ease;
+}
+.stale .line { stroke: var(--faded); }
+.waiting:has(.code:not([hidden])) ~ .line { min-height: 5rem; }
+
+footer { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 1rem 2.5rem; min-height: 3.5rem; }
+dl { display: flex; flex-wrap: wrap; gap: 0.75rem 2.5rem; }
+dt { color: var(--quiet); font-size: 0.875rem; }
+dd { font-variant-numeric: tabular-nums; }
+.stats dd { font-size: 1.75rem; font-weight: 600; line-height: 1.2; letter-spacing: -0.02em; }
+.stats.stale dd { color: var(--quiet); }
+
+button { width: fit-content; padding: 0.5rem 0; border: 0; background: none; color: var(--quiet); font: inherit; text-align: start; cursor: pointer; }
+footer button { margin-inline-start: auto; font-size: 0.875rem; }
+.waiting button { color: var(--blue); }
+
+.panel {
+  inset: auto var(--edge) clamp(3.75rem, 9vh, 5.25rem) auto;
+  width: min(19rem, 100% - 2 * var(--edge));
+  max-height: calc(100vh - 5rem);
+  padding: 0.75rem 1.25rem 1.25rem;
+  overflow: auto;
+  border: 1px solid color-mix(in srgb, var(--quiet) 45%, transparent);
+  border-radius: 0.75rem;
+  background: var(--paper);
+  color: var(--quiet);
+  font-size: 0.875rem;
+}
+.panel button { display: block; width: 100%; color: var(--blue); font-size: 1rem; }
+.panel dl { display: grid; gap: 0.375rem; margin-block: 0.5rem 0.75rem; padding-top: 0.75rem; border-top: 1px solid color-mix(in srgb, var(--quiet) 25%, transparent); }
+.panel dl div { display: flex; justify-content: space-between; gap: 1rem; }
+.panel dd { color: var(--ink); font-size: 0.875rem; }
+
+@media (hover: hover) and (pointer: fine) {
+  button:hover { color: var(--ink); }
+}
+:focus-visible { outline: 2px solid var(--blue); outline-offset: 3px; border-radius: 0.25rem; }
+
+.unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+@media (max-width: 40rem) {
+  dl { gap: 0.75rem 1.5rem; }
+  .stats dd { font-size: 1.375rem; }
+}
+/* A short strip beside your work. */
+@media (max-height: 48rem) {
+  :root { --count: min(25vw, 32vh); }
+  .long { --count: min(19.5vw, 32vh); }
+  .line { min-height: 4.5rem; }
+}
+@media (max-height: 32rem) {
+  header { display: none; }
+  main { padding-top: 0; }
+  .walk { --caption: 1.125rem; }
+  .walk { min-height: calc(var(--count) * 1.05 + 1.75rem); }
+  .walk h1 { display: inline; }
+  .unit, .state { display: inline-block; margin-inline-end: 0.75rem; }
+  .problem { margin-top: 0.375rem; padding: 0.5rem 0.75rem; font-size: 1rem; }
+  .line { min-height: 3.5rem; }
+  .waiting button { margin-top: 0.5rem; }
+  footer { min-height: 0; }
+}
+@media (max-height: 32rem) and (min-width: 70rem) {
+  .problem { position: absolute; inset-inline-end: var(--edge); top: 1.25rem; width: 21rem; margin: 0; }
+}
+/* Room for the problem box, so the line doesn't jump at the moment it snaps. */
+@media (min-width: 40rem) and (min-height: 40rem) {
+  .state { min-height: 5.4rem; }
+}
+@media (max-width: 40rem) and (min-height: 44rem) {
+  .state { min-height: 8.25rem; }
+}
+@media (forced-colors: active) {
+  .line, .stale .line { stroke: CanvasText; }
+  .problem { border: 1px solid; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .count, .line { transition: none; }
+  #still { display: none; }
+}

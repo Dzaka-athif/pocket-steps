@@ -1,0 +1,16 @@
+.DS_Store
+node_modules/
+# Walk logs hold your own step data
+mac/logs/
+# Xcode
+xcuserdata/
+DerivedData/
+build/
+*.xcuserstate
+# The built online demo
+demo/dist/
+.vercel/
+# Private design notes
+TASTE.md
+# Browser test output
+.playwright-mcp/

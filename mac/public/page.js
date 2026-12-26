@@ -1,0 +1,231 @@
+import { createLine } from '/line.js';
+import { qrPath, qrRows } from '/qr.js';
+
+const $ = (id) => document.getElementById(id);
+const LATE_MS = 6000; // the phone sends something every 2 seconds
+const STILL_MS = 6000; // steps arrive about every 2.6 seconds while walking
+const NO_STEPS_MS = 30_000; // from here on, say how long it has been
+const USUAL_PACE = 1.7; // steps per second, until the phone reports one
+
+let state = null;
+let serverUp = false;
+let phoneSeen = false;
+let isReplacing = false; // showing a code for a different iPhone
+let hasNewCode = false; // the code for it has arrived
+let shownLink = null;
+let previous = null; // what the last message said, to notice changes
+
+const line = createLine($('line'));
+const number = new Intl.NumberFormat();
+const relative = new Intl.RelativeTimeFormat(undefined, { numeric: 'auto' });
+const set = (id, text) => {
+  if ($(id).textContent !== text) $(id).textContent = text;
+};
+const clock = (ms) => {
+  const s = Math.max(0, Math.floor(ms / 1000));
+  const h = Math.floor(s / 3600);
+  const m = Math.floor(s / 60) % 60;
+  const two = (n) => String(n).padStart(2, '0');
+  return h ? `${h}:${two(m)}:${two(s % 60)}` : `${m}:${two(s % 60)}`;
+};
+const ago = (ms) => (ms < 1000 ? 'Just now' : `${ms < 60_000 ? `${Math.floor(ms / 1000)}s` : clock(ms)} ago`);
+
+const since = (ms) => {
+  const minutes = Math.floor(ms / 60_000);
+  if (minutes < 1) return 'just now';
+  if (minutes < 60) return relative.format(-minutes, 'minute');
+  return minutes < 24 * 60 ? relative.format(-Math.floor(minutes / 60), 'hour') : relative.format(-Math.floor(minutes / 1440), 'day');
+};
+// Loaded up front, because it's needed just when the server has stopped.
+let lostIcon = '/icon-lost.svg';
+fetch(lostIcon)
+  .then((response) => response.text())
+  .then((svg) => (lostIcon = `data:image/svg+xml,${encodeURIComponent(svg)}`))
+  .catch(() => {});
+
+const isToday = (time) => new Date(time).toDateString() === new Date().toDateString();
+
+/** The tab, and what a screen reader hears. Neither may change every second. */
+function announce(title, status, isBroken = false) {
+  if (document.title !== title) document.title = title;
+  set('status', status);
+  const icon = isBroken ? lostIcon : '/icon.svg';
+  if ($('icon').getAttribute('href') !== icon) $('icon').setAttribute('href', icon);
+}
+
+function showProblem(title, help, age = '') {
+  $('problem').hidden = !title;
+  $('main').classList.toggle('stale', Boolean(title));
+  $('stats').classList.toggle('stale', Boolean(title));
+  if (!title) return;
+  set('problem-title', title);
+  set('problem-help', help);
+  set('problem-age', age);
+}
+
+function showCode(link) {
+  $('code').toggleAttribute('hidden', !link);
+  if (!link || link === shownLink) return;
+  shownLink = link;
+  const rows = qrRows(link);
+  const border = 3;
+  const size = rows.length + border * 2;
+  $('code').setAttribute('viewBox', `${-border} ${-border} ${size} ${size}`);
+  $('code').firstElementChild.setAttribute('d', qrPath(rows));
+}
+
+function renderWaiting(isPairing) {
+  line.setPace(0);
+  phoneSeen ||= state.phoneConnected;
+  let title, help;
+  if (isPairing) {
+    title = 'Scan this with your iPhone';
+    help = isReplacing
+      ? 'It needs the Pocket Steps app, and the same Wi‑Fi as this Mac. Point its Camera at the code, then tap Pocket Steps. This replaces any iPhone paired before.'
+      : 'It needs the Pocket Steps app, and the same Wi‑Fi as this Mac. Point its Camera at the code, then tap Pocket Steps.';
+  } else if (state.phoneConnected) {
+    title = 'Tap Start walk on your iPhone';
+    help = 'Then lock it and put it in your pocket. If you lock it first, iOS pauses the app.';
+  } else if (phoneSeen) {
+    title = 'Your iPhone disconnected before a walk started';
+    help = 'Open Pocket Steps, tap Start walk, then lock your phone.';
+  } else {
+    title = 'Open Pocket Steps on your iPhone';
+    help = 'It connects by itself when it’s on the same Wi‑Fi as this Mac.';
+  }
+  set('waiting-title', title);
+  set('waiting-help', help);
+  $('connected').hidden = isPairing || !state.phoneConnected;
+  $('show-code').hidden = isPairing || state.phoneConnected;
+  const wasHidden = $('cancel').hidden;
+  $('cancel').hidden = !isReplacing;
+  if (isReplacing && wasHidden) $('cancel').focus();
+  showCode(isPairing ? state.pairingLink : null);
+  announce(`${title} · Pocket Steps`, title);
+}
+
+function renderWalk(walk, now) {
+  const silent = now - walk.lastMessageAt;
+  const sinceSteps = walk.lastStepAt === null ? null : now - walk.lastStepAt;
+  const isLost = !serverUp || (!walk.ended && silent > LATE_MS);
+  const isMoving = !isLost && !walk.ended && sinceSteps !== null && sinceSteps < STILL_MS;
+  const steps = number.format(walk.steps);
+
+  phoneSeen = false;
+  set('steps', steps);
+  $('steps').classList.toggle('one', steps.startsWith('1'));
+  $('walk').classList.toggle('long', steps.length > 6);
+  set('unit', walk.ended ? 'steps in your last walk' : 'steps this walk');
+
+  const isStalled = !isMoving && sinceSteps > NO_STEPS_MS;
+  let status = 'Live, no new steps yet';
+  if (walk.ended) status = `Finished ${since(now - walk.endedAt)}. Tap Start walk on your iPhone to go again.`;
+  else if (sinceSteps === null) status = 'Live, waiting for your first steps';
+  else if (isMoving) status = 'Live';
+  else if (isStalled) status = `Connected, but no new steps for ${clock(sinceSteps)}`;
+  set('state', isLost ? '' : status);
+
+  if (isLost && serverUp) {
+    showProblem(
+      'No word from your iPhone',
+      'Steps catch up when it reconnects. If this lasts, unlock it and open Pocket Steps.',
+      `for ${clock(silent)}`,
+    );
+  }
+  if (isLost) announce(`No signal · ${steps} steps`, serverUp ? 'No word from your iPhone' : 'Stopped on this Mac', true);
+  else if (walk.ended) announce(`Finished · ${steps} steps`, 'Walk finished');
+  else if (isStalled) announce(`Still · ${steps} steps`, 'No new steps');
+  else announce(`${steps} steps`, 'Live');
+
+  const pace = walk.cadence || USUAL_PACE;
+  line.setPace(isMoving ? pace : 0);
+  line.setBroken(isLost);
+  // A clock that keeps running would say everything is fine.
+  const until = walk.ended ? walk.endedAt : isLost ? walk.lastMessageAt : now;
+  set('time', clock(until - walk.startedAt));
+  const minutes = (until - walk.startedAt) / 60_000;
+  const perMinute = walk.ended ? (minutes >= 1 ? walk.steps / minutes : 0) : isMoving && walk.cadence * 60;
+  set('pace-name', walk.ended ? 'Average a minute' : 'Steps a minute');
+  set('pace', perMinute ? number.format(Math.round(perMinute)) : '–');
+  $('today-stat').hidden = walk.ended && !isToday(walk.endedAt);
+  set('today', walk.today === null ? '–' : number.format(walk.today));
+
+  set('updated', sinceSteps === null ? '–' : ago(sinceSteps));
+  const wait = walk.ended ? walk.longestStepGapMs : Math.max(walk.longestStepGapMs, sinceSteps ?? 0);
+  set('gap', sinceSteps === null ? '–' : `${(wait / 1000).toFixed(1)}s`);
+}
+
+function render() {
+  const walk = state?.walk;
+  const isPairing = serverUp && Boolean(state?.pairingLink) && (!state.paired || isReplacing);
+  const showsWalk = Boolean(walk) && !isPairing;
+
+  $('line').toggleAttribute('hidden', serverUp && !state);
+  $('walk').hidden = !showsWalk;
+  $('stats').hidden = !showsWalk;
+  $('check').hidden = !walk;
+  $('pair').hidden = !serverUp;
+  $('options').hidden = !state?.paired || isPairing;
+  $('waiting').hidden = showsWalk || !state || !serverUp;
+
+  showProblem(serverUp || !state ? null : 'Stopped on this Mac', 'Double-click “Start Pocket Steps” on this Mac to reconnect.');
+  if (!showsWalk) line.setBroken(!serverUp && Boolean(state));
+  if (showsWalk) renderWalk(walk, Date.now());
+  else if (state && serverUp) renderWaiting(isPairing);
+  else if (state) {
+    line.setPace(0);
+    announce('Stopped · Pocket Steps', 'Stopped on this Mac', true);
+  }
+}
+
+const events = new EventSource('/events');
+events.onopen = () => {
+  serverUp = true;
+  render();
+};
+events.onerror = () => {
+  serverUp = false;
+  phoneSeen = false;
+  render();
+};
+events.onmessage = (event) => {
+  state = JSON.parse(event.data);
+  // The code is gone once it's used or runs out.
+  if (isReplacing && hasNewCode && !state.pairingLink) isReplacing = false;
+  hasNewCode = isReplacing && Boolean(state.pairingLink);
+  render();
+  const now = { id: state.walk?.id, steps: state.walk?.steps, ended: state.walk?.ended, phone: state.phoneConnected };
+  if (previous) {
+    const isSameWalk = now.id && now.id === previous.id;
+    if (isSameWalk && now.steps > previous.steps) line.lift();
+    // One note when a phone connects and when a walk ends.
+    if ((isSameWalk && now.ended && !previous.ended) || (!now.id && now.phone && !previous.phone)) line.ring();
+  }
+  previous = now;
+};
+setInterval(render, 500);
+
+async function showNewCode() {
+  const response = await fetch('/pair', { method: 'POST' }).catch(() => null);
+  if (!response?.ok) return;
+  $('panel').hidePopover();
+  isReplacing = true;
+  hasNewCode = Boolean(state?.pairingLink);
+  render();
+}
+$('pair').addEventListener('click', showNewCode);
+$('show-code').addEventListener('click', showNewCode);
+$('cancel').addEventListener('click', () => {
+  fetch('/pair/cancel', { method: 'POST' }).catch(() => {});
+  isReplacing = false;
+  render();
+  $('options').focus();
+});
+
+function holdStill(isStill) {
+  line.setStill(isStill);
+  set('still', isStill ? 'Let the line move' : 'Pause the line');
+  localStorage.setItem('still', isStill ? '1' : '');
+}
+$('still').addEventListener('click', () => holdStill(!localStorage.getItem('still')));
+holdStill(Boolean(localStorage.getItem('still')));

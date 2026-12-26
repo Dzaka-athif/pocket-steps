@@ -1,0 +1,6 @@
+/* Only for the online demo. */
+.note { margin-inline-start: 0.5rem; color: var(--quiet); }
+/* There is no iPhone to pair with here. */
+#pair { display: none; }
+/* The label must stay, even where the real page drops its name to save room. */
+@media (max-height: 32rem) { header { display: block; } }

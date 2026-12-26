@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#fbfbfb" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0a1230" media="(prefers-color-scheme: dark)">
+<title>Pocket Steps</title>
+<link rel="icon" id="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/page.css">
+</head>
+<body>
+<header>
+  <p>Pocket Steps</p>
+</header>
+<main id="main">
+  <section class="walk" id="walk" hidden>
+    <h1>
+      <span class="count" id="steps"></span>
+      <span class="unit" id="unit">steps this walk</span>
+    </h1>
+    <p class="state" id="state"></p>
+  </section>
+
+  <section class="waiting" id="waiting" hidden>
+    <svg class="code" id="code" role="img" aria-label="Pairing code to scan with your iPhone" hidden><path></path></svg>
+    <div>
+      <h1 id="waiting-title"></h1>
+      <p id="waiting-help"></p>
+      <p class="connected" id="connected" hidden>iPhone connected</p>
+      <button id="show-code" type="button" hidden>Not connecting? Pair it again</button>
+      <button id="cancel" type="button" hidden>Cancel</button>
+    </div>
+  </section>
+
+  <div class="problem" id="problem" hidden>
+    <p><strong id="problem-title"></strong> <span id="problem-age" aria-hidden="true"></span></p>
+    <p id="problem-help"></p>
+  </div>
+
+  <svg class="line" id="line" aria-hidden="true" hidden></svg>
+</main>
+<footer>
+  <dl class="stats" id="stats" hidden>
+    <div><dt>Time</dt><dd id="time">0:00</dd></div>
+    <div><dt id="pace-name">Steps a minute</dt><dd id="pace">–</dd></div>
+    <div id="today-stat"><dt>Today</dt><dd id="today">–</dd></div>
+  </dl>
+  <button id="options" type="button" popovertarget="panel" hidden>Options</button>
+</footer>
+<div class="panel" id="panel" popover>
+  <button id="still" type="button">Pause the line</button>
+  <button id="pair" type="button">Pair an iPhone</button>
+  <dl id="check">
+    <div><dt>Last new steps</dt><dd id="updated">–</dd></div>
+    <div><dt>Longest wait for new steps</dt><dd id="gap">–</dd></div>
+  </dl>
+  <p>Encrypted, and only from the iPhone you paired.</p>
+</div>
+<p class="unseen" id="status" role="status"></p>
+<script type="module" src="/page.js"></script>
+</body>
+</html>
