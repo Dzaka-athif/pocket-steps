@@ -171,7 +171,7 @@ footer button { margin-inline-start: auto; font-size: 0.875rem; }
   main { padding-top: 0; }
   .walk { --caption: 1.125rem; }
   .problem { bottom: 4.5rem; padding: 0.5rem 0.75rem; font-size: 1rem; }
-  .space { min-height: 3.5rem; }
+  .space { min-height: 3rem; }
   .waiting button { margin-top: 0.5rem; }
   footer { min-height: 0; }
 }
