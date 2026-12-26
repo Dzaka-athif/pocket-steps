@@ -3,8 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#fbfbfb" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#0a1230" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#050712">
 <title>Pocket Steps</title>
 <link rel="icon" id="icon" href="/icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/page.css">
@@ -16,8 +15,9 @@
 <main id="main">
   <section class="walk" id="walk" hidden>
     <h1>
-      <span class="count" id="steps"></span>
-      <span class="unit" id="unit">steps this walk</span>
+      <span class="unit" id="unit">Steps this walk</span>
+      <span class="unseen" id="steps"></span>
+      <span class="count" id="count" aria-hidden="true"></span>
     </h1>
     <p class="state" id="state"></p>
   </section>
@@ -38,9 +38,10 @@
     <p id="problem-help"></p>
   </div>
 
-  <svg class="line" id="line" aria-hidden="true" hidden></svg>
+  <div class="space" id="space"></div>
 </main>
-<footer>
+<canvas id="land" aria-hidden="true"></canvas>
+<footer id="footer">
   <dl class="stats" id="stats" hidden>
     <div><dt>Time</dt><dd id="time">0:00</dd></div>
     <div><dt id="pace-name">Steps a minute</dt><dd id="pace">–</dd></div>
@@ -49,7 +50,7 @@
   <button id="options" type="button" popovertarget="panel" hidden>Options</button>
 </footer>
 <div class="panel" id="panel" popover>
-  <button id="still" type="button">Pause the line</button>
+  <button id="still" type="button">Pause the hills</button>
   <button id="pair" type="button">Pair an iPhone</button>
   <dl id="check">
     <div><dt>Last new steps</dt><dd id="updated">–</dd></div>

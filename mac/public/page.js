@@ -1,4 +1,5 @@
-import { createLine } from '/line.js';
+import { createDigits } from '/digits.js';
+import { createLandscape } from '/landscape.js';
 import { qrPath, qrRows } from '/qr.js';
 
 const $ = (id) => document.getElementById(id);
@@ -15,7 +16,8 @@ let hasNewCode = false; // the code for it has arrived
 let shownLink = null;
 let previous = null; // what the last message said, to notice changes
 
-const line = createLine($('line'));
+const land = createLandscape($('land'), $('space'), $('footer'));
+const roll = createDigits($('count'));
 const number = new Intl.NumberFormat();
 const relative = new Intl.RelativeTimeFormat(undefined, { numeric: 'auto' });
 const set = (id, text) => {
@@ -75,7 +77,7 @@ function showCode(link) {
 }
 
 function renderWaiting(isPairing) {
-  line.setPace(0);
+  land.setPace(0);
   phoneSeen ||= state.phoneConnected;
   let title, help;
   if (isPairing) {
@@ -113,9 +115,12 @@ function renderWalk(walk, now) {
 
   phoneSeen = false;
   set('steps', steps);
-  $('steps').classList.toggle('one', steps.startsWith('1'));
+  roll(steps);
+  land.setSteps(walk.steps);
+  $('count').classList.toggle('one', steps.startsWith('1'));
+  $('walk').classList.toggle('short', steps.length < 6);
   $('walk').classList.toggle('long', steps.length > 6);
-  set('unit', walk.ended ? 'steps in your last walk' : 'steps this walk');
+  set('unit', walk.ended ? 'Steps in your last walk' : 'Steps this walk');
 
   const isStalled = !isMoving && sinceSteps > NO_STEPS_MS;
   let status = 'Live, no new steps yet';
@@ -124,6 +129,7 @@ function renderWalk(walk, now) {
   else if (isMoving) status = 'Live';
   else if (isStalled) status = `Connected, but no new steps for ${clock(sinceSteps)}`;
   set('state', isLost ? '' : status);
+  $('state').classList.toggle('live', isMoving);
 
   if (isLost && serverUp) {
     showProblem(
@@ -138,8 +144,8 @@ function renderWalk(walk, now) {
   else announce(`${steps} steps`, 'Live');
 
   const pace = walk.cadence || USUAL_PACE;
-  line.setPace(isMoving ? pace : 0);
-  line.setBroken(isLost);
+  land.setPace(isMoving ? pace : 0);
+  land.setBroken(isLost);
   // A clock that keeps running would say everything is fine.
   const until = walk.ended ? walk.endedAt : isLost ? walk.lastMessageAt : now;
   set('time', clock(until - walk.startedAt));
@@ -160,7 +166,6 @@ function render() {
   const isPairing = serverUp && Boolean(state?.pairingLink) && (!state.paired || isReplacing);
   const showsWalk = Boolean(walk) && !isPairing;
 
-  $('line').toggleAttribute('hidden', serverUp && !state);
   $('walk').hidden = !showsWalk;
   $('stats').hidden = !showsWalk;
   $('check').hidden = !walk;
@@ -169,11 +174,11 @@ function render() {
   $('waiting').hidden = showsWalk || !state || !serverUp;
 
   showProblem(serverUp || !state ? null : 'Stopped on this Mac', 'Double-click “Start Pocket Steps” on this Mac to reconnect.');
-  if (!showsWalk) line.setBroken(!serverUp && Boolean(state));
+  if (!showsWalk) land.setBroken(!serverUp && Boolean(state));
   if (showsWalk) renderWalk(walk, Date.now());
   else if (state && serverUp) renderWaiting(isPairing);
   else if (state) {
-    line.setPace(0);
+    land.setPace(0);
     announce('Stopped · Pocket Steps', 'Stopped on this Mac', true);
   }
 }
@@ -197,9 +202,9 @@ events.onmessage = (event) => {
   const now = { id: state.walk?.id, steps: state.walk?.steps, ended: state.walk?.ended, phone: state.phoneConnected };
   if (previous) {
     const isSameWalk = now.id && now.id === previous.id;
-    if (isSameWalk && now.steps > previous.steps) line.lift();
-    // One note when a phone connects and when a walk ends.
-    if ((isSameWalk && now.ended && !previous.ended) || (!now.id && now.phone && !previous.phone)) line.ring();
+    // One big wave for every thousand steps, when a phone connects, and when a walk ends.
+    const isMilestone = isSameWalk && Math.floor(now.steps / 1000) > Math.floor(previous.steps / 1000);
+    if (isMilestone || (isSameWalk && now.ended && !previous.ended) || (!now.id && now.phone && !previous.phone)) land.ring();
   }
   previous = now;
 };
@@ -223,8 +228,8 @@ $('cancel').addEventListener('click', () => {
 });
 
 function holdStill(isStill) {
-  line.setStill(isStill);
-  set('still', isStill ? 'Let the line move' : 'Pause the line');
+  land.setStill(isStill);
+  set('still', isStill ? 'Let the hills move' : 'Pause the hills');
   localStorage.setItem('still', isStill ? '1' : '');
 }
 $('still').addEventListener('click', () => holdStill(!localStorage.getItem('still')));

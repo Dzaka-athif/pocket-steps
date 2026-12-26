@@ -8,7 +8,7 @@ const CADENCE = 1.7; // steps per second
 class PretendWalk {
   #walk;
   #seq = 0;
-  #steps = 1224;
+  #steps = 980;
 
   constructor() {
     const now = Date.now();
@@ -28,6 +28,13 @@ class PretendWalk {
     document.addEventListener('visibilitychange', () => this.#send());
   }
 
+  /** Skip ahead, to see how the hills look later in a walk. */
+  jump(steps) {
+    this.#steps = steps;
+    this.#walk = { ...this.#walk, startedAt: Date.now() - (steps / CADENCE) * 1000, steps };
+    this.#send();
+  }
+
   #send() {
     const message = {
       type: 'update', seq: this.#seq++, steps: this.#steps, today: 3120 + this.#steps, cadence: CADENCE, background: true,
@@ -38,4 +45,13 @@ class PretendWalk {
   }
 }
 
-globalThis.EventSource = PretendWalk;
+let walk;
+globalThis.EventSource = class extends PretendWalk {
+  constructor() {
+    super();
+    walk = this;
+  }
+};
+for (const button of document.querySelectorAll('[data-steps]')) {
+  button.addEventListener('click', () => walk.jump(Number(button.dataset.steps)));
+}
