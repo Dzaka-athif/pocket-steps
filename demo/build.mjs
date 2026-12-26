@@ -19,14 +19,14 @@ const swap = (from, to) => {
   html = html.replace(from, to);
 };
 swap('<p>Pocket Steps</p>', '<p>Pocket Steps <span class="note">Demo with pretend steps</span></p>');
-swap('</dl>\n  <button id="options"', `</dl>
+swap('</dl>\n  <div class="actions"', `</dl>
   <div class="skip" role="group" aria-label="Skip ahead in the demo">
     <span>Skip to</span>
     <button type="button" data-steps="995">1,000</button>
     <button type="button" data-steps="4995">5,000</button>
     <button type="button" data-steps="11995">12,000</button>
   </div>
-  <button id="options"`);
+  <div class="actions"`);
 swap('Encrypted, and only from the iPhone you paired.', 'These steps are made up. The real page runs on your Mac and gets them from your iPhone.');
 swap('<link rel="stylesheet" href="/page.css">', '<link rel="stylesheet" href="/page.css">\n<link rel="stylesheet" href="/demo.css">');
 swap('<script type="module" src="/page.js">', '<script type="module" src="/demo.js"></script>\n<script type="module" src="/page.js">');

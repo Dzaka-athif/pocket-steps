@@ -1,10 +1,10 @@
 # Pocket Steps design
 
-Your number, standing over a landscape that moves when you do. For people on a walking pad who want to glance at their steps while they work.
+Your number, standing over a landscape that moves when you do. For people on a walking pad who want to glance at their steps while they work. The count has to be in view whatever they have open.
 
 **The one idea:** you're walking over hills drawn in glowing lines. Each step carries you forward and lands on the ground in front of you. The hills grow and the sky warms as the steps add up. You can press, pull and ripple the ground with the mouse or a finger. When the phone goes quiet, the lines break up.
 
-The Mac page has the landscape. **The iPhone app still has the earlier design**, one blue line you can pluck, described at the end.
+The Mac page, the small window and the iPhone app all draw the same landscape.
 
 ## Color
 
@@ -32,7 +32,7 @@ The system font (San Francisco), so there is nothing to license or load.
 
 What the number is and whether it's live, then the count standing on the skyline, then the ground running to the edges. Time, pace and today's total sit at the bottom with "Options". The ground fades out completely before it reaches them. The page always fits the screen without scrolling. The horizon never jumps when the number gets longer. No cards, drawings or extra panels.
 
-- Hills stand in front of the number and may cover its feet, never more. It has to be readable in every frame.
+- Hills stand in front of the number but only reach the tail of its comma. If they hide it, 5,006 reads as 5.006.
 - Peaks need room to stand up. If they're squeezed under a limit they turn into one flat edge.
 - Hills sink as they reach you, or one would block the view.
 
@@ -54,6 +54,16 @@ What the number is and whether it's live, then the count standing on the skyline
 - "Pause the hills", in Options, stops the walking but not the touching. Nothing is drawn while nothing moves.
 - With Reduce Motion on, the landscape is a still picture.
 
+## The small window
+
+"Keep on top", next to Options, opens a small window that floats over every app. It shows three things: whether it's live, the count, and the pace. Everything else stays on the page.
+
+- It says what's wrong in a few words ("No signal for 0:17"), dims, and breaks up its lines.
+- It draws half as many lines, because at that size the rest blur together.
+- It runs on its own clock. Browsers slow the page's timers when its tab is hidden.
+- Browsers open it only on a click. Google Meet's opens by itself because Chrome allows that for pages using the camera or microphone, or playing sound. Never fake one of those to get it.
+- Chrome, Edge and Firefox can do it. Safari can't, so the button is hidden there.
+
 ## Weight
 
 No libraries. The landscape is about 11 KB compressed and should take under 2 ms of script a frame. Physics runs in fixed time steps: uneven ones make the ground fly apart. Anything added per frame must not depend on the screen's frame rate.
@@ -68,13 +78,9 @@ No libraries. The landscape is about 11 KB compressed and should take under 2 ms
 
 ## Where it lives
 
-In `mac/public/`: `page.css` (colors, type, layout, sky), `landscape.js` (the hills, light and touch), `ground.js` (how the ground moves), `digits.js` (the rolling number), `page.js` (states), `qr.js` (the pairing code), `grain.svg`, `icon.svg` and `icon-lost.svg`.
+Mac, in `mac/public/`: `page.css` (colors, type, layout, sky), `landscape.js` (the hills, light and touch), `ground.js` (how the ground moves), `digits.js` (the rolling number), `float.js` (the small window), `page.js` (states), `qr.js` (the pairing code), `grain.svg`, `icon.svg` and `icon-lost.svg`.
 
-## The iPhone app, for now
-
-One blue line on off-white, or light blue on navy in dark mode, that behaves like a guitar string. Each step sends one wave along it. A finger catches it where it lands and holds it until it lifts. Where the line is disturbed it goes slack and swings freely, and the wave builds back over about 3 seconds: plucking must always win over the wave. It rests after a while and rings once when a walk ends.
-
-Its colors are in `ios/PocketSteps/Theme.swift`, the line in `StepLine.swift`, and the screen in `WalkScreen.swift`.
+iPhone, in `ios/PocketSteps/`: `Theme.swift` (colors), `WalkScreen.swift` (layout and states), `Sky.swift` (the light), `Landscape.swift` (the hills and touch), `Ground.swift` (how the ground moves), `LandscapeRenderer.swift` (drawing) and `LandscapeView.swift` (fingers and resting). The numbers in them match the web versions, so change both together.
 
 ## Where it came from
 

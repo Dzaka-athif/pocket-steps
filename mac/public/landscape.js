@@ -197,6 +197,7 @@ function createPainter(canvas) {
       return lines;
     },
     setUp,
+    close: () => gl.getExtension('WEBGL_lose_context')?.loseContext(),
     paint({ width, height, ratio, bright, dawn, warm, sweep, lost, fadeFrom, fadeTo }) {
       if (gl.isContextLost()) return;
       gl.viewport(0, 0, canvas.width, canvas.height);
@@ -222,8 +223,12 @@ function createPainter(canvas) {
 
 /** `space` is the empty element the ground should fill, and `number` stands on the skyline above it. */
 export function createLandscape(canvas, { space, number, footer, onArrive }) {
+  // The canvas may be in the small window, which has its own clock and size, and
+  // keeps drawing while this page is hidden behind another tab.
+  const view = canvas.ownerDocument.defaultView;
+  const root = canvas.ownerDocument.documentElement;
   const painter = createPainter(canvas);
-  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  const reduced = view.matchMedia('(prefers-reduced-motion: reduce)');
   let heights = null; // screen y of each drawn point
 
   let width = 0;
@@ -272,8 +277,8 @@ export function createLandscape(canvas, { space, number, footer, onArrive }) {
     const skyline = feet + drop * (0.12 + 0.88 * grown);
     horizon = (skyline - (height * NEAR) / farthest) / (1 - NEAR / farthest);
     scale = (Math.max(60, height - horizon) * NEAR) / EYE;
-    document.documentElement.style.setProperty('--horizon', `${skyline.toFixed(1)}px`);
-    document.documentElement.style.setProperty('--dawn', warmth().toFixed(3));
+    root.style.setProperty('--horizon', `${skyline.toFixed(1)}px`);
+    root.style.setProperty('--dawn', warmth().toFixed(3));
   }
   const distance = (row) => NEAR + (row - crossed) * ROW_GAP;
   const columnAt = (x, z) => ((x - width / 2) * z) / scale / colGap + (ground.cols - 1) / 2;
@@ -312,11 +317,14 @@ export function createLandscape(canvas, { space, number, footer, onArrive }) {
     if (!painter || !ground) return;
     const { surface, lines, across, FLOATS } = painter;
     const gap = (width + 40) / (across - 1);
+    // In the small window every line would blur into the next, so draw half, finer.
+    const isTiny = height - feet < 160;
     for (let r = 0; r < ROWS; r++) {
       const z = distance(r);
       const deep = clamp((r - crossed + 1) / (ROWS + 1), 0, 1);
-      const thick = clamp(13 / z, 0.5, 1.8) * 4; // most of it is halo
-      const thinned = (first + r) % 2 ? 0.8 : 0; // every other line gives way in the distance
+      const isOdd = (first + r) % 2;
+      const thick = isTiny && isOdd ? 0 : clamp(13 / z, 0.5, 1.8) * (isTiny ? 3 : 4); // most of it is halo
+      const thinned = isOdd && !isTiny ? 0.8 : 0; // every other line gives way in the distance
       const start = columnAt(-20, z);
       const stride = (gap * z) / scale / colGap;
       for (let i = 0; i < across; i++) {
@@ -438,11 +446,11 @@ export function createLandscape(canvas, { space, number, footer, onArrive }) {
     if (isSettled && !finger && wave === null && ground.isResting()) {
       frame = null;
       last = null;
-    } else frame = requestAnimationFrame(tick);
+    } else frame = view.requestAnimationFrame(tick);
   }
   /** One still picture, for Reduce Motion. */
   function settle() {
-    if (frame !== null) cancelAnimationFrame(frame);
+    if (frame !== null) view.cancelAnimationFrame(frame);
     frame = null;
     last = null;
     finger = null;
@@ -460,7 +468,7 @@ export function createLandscape(canvas, { space, number, footer, onArrive }) {
   const change = () => {
     if (!ground) return;
     if (reduced.matches) settle();
-    else if (frame === null) frame = requestAnimationFrame(tick);
+    else if (frame === null) frame = view.requestAnimationFrame(tick);
   };
 
   // --- Touch and mouse
@@ -473,7 +481,7 @@ export function createLandscape(canvas, { space, number, footer, onArrive }) {
     }
     return null;
   }
-  const locate = (event) => ({ x: event.clientX, y: event.clientY, at: performance.now() });
+  const locate = (event) => ({ x: event.clientX, y: event.clientY, at: view.performance.now() });
   const letGo = () => {
     finger = null;
     canvas.classList.remove('held');
@@ -519,7 +527,7 @@ export function createLandscape(canvas, { space, number, footer, onArrive }) {
   });
   canvas.addEventListener('pointerup', (event) => {
     if (!event.isPrimary || !finger) return;
-    if (finger.moved < 6 && performance.now() - finger.touchedAt < TAP_MS) {
+    if (finger.moved < 6 && view.performance.now() - finger.touchedAt < TAP_MS) {
       const spot = hit(finger.x, finger.y);
       if (spot) ground.strike(spot.col, spot.row, 0.5 + spot.z * 0.05, -16);
     }
@@ -534,17 +542,17 @@ export function createLandscape(canvas, { space, number, footer, onArrive }) {
   // --- Size
 
   function resize() {
-    width = document.documentElement.clientWidth;
-    height = innerHeight;
+    width = root.clientWidth;
+    height = view.innerHeight;
     if (!width || !height) return;
     // Beyond double, nobody can see the difference but the phone still pays for it.
-    ratio = Math.min(devicePixelRatio || 1, 2);
+    ratio = Math.min(view.devicePixelRatio || 1, 2);
     canvas.width = Math.round(width * ratio);
     canvas.height = Math.round(height * ratio);
     feet = space.getBoundingClientRect().top;
-    const size = number.offsetParent === null ? 0 : parseFloat(getComputedStyle(number).fontSize);
-    ceiling = feet - size * 0.16;
-    drop = clamp((height - feet) * 0.11, 8, 60);
+    const size = number.offsetParent === null ? 0 : parseFloat(view.getComputedStyle(number).fontSize);
+    ceiling = feet - size * 0.04; // any higher and 5,006 loses its comma's tail and reads 5.006
+    drop = clamp((height - feet) * 0.14, 8, 78);
     fadeTo = footer.getBoundingClientRect().top + 8;
     fadeFrom = Math.min(fadeTo - 90, feet + (height - feet) * 0.55);
     aim();
@@ -568,10 +576,10 @@ export function createLandscape(canvas, { space, number, footer, onArrive }) {
     draw();
     change();
   }
-  const watcher = new ResizeObserver(resize);
+  const watcher = new view.ResizeObserver(resize);
   watcher.observe(space);
-  watcher.observe(document.documentElement);
-  addEventListener('resize', resize);
+  watcher.observe(root);
+  view.addEventListener('resize', resize);
   reduced.addEventListener('change', change);
   canvas.addEventListener('webglcontextlost', (event) => event.preventDefault());
   canvas.addEventListener('webglcontextrestored', () => {
@@ -584,7 +592,7 @@ export function createLandscape(canvas, { space, number, footer, onArrive }) {
     setPace(stepsPerSecond) {
       const next = Math.min(stepsPerSecond, 4);
       if (next === target) return;
-      if (target === 0) livelyUntil = performance.now() + LIVELY_MS;
+      if (target === 0) livelyUntil = view.performance.now() + LIVELY_MS;
       target = next;
       change();
     },
@@ -609,6 +617,12 @@ export function createLandscape(canvas, { space, number, footer, onArrive }) {
     setStill(next) {
       isStill = next;
       change();
+    },
+    /** Lets go of the graphics memory, for when its window closes. */
+    close() {
+      if (frame !== null) view.cancelAnimationFrame(frame);
+      watcher.disconnect();
+      painter?.close();
     },
   };
 }

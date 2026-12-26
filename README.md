@@ -36,6 +36,8 @@ After that they find each other by themselves. Each Mac works with one iPhone. T
 2. Open Pocket Steps on the iPhone and allow what it asks for: Local Network to reach the Mac, Motion & Fitness to count steps, and Health to keep running while locked.
 3. When it says "Connected to" your Mac, tap **Start walk**. Lock the phone and put it in your pocket. Always start the walk before locking: iOS pauses the app on lock unless a walk is running.
 
+4. To see your steps while you work, click **Keep on top** on the page. A small window floats over all your apps until you close it. It needs Chrome, Edge or Firefox, and the page has to stay open in a tab.
+
 If the phone can't find the Mac, check that both are on the same Wi-Fi, then pair them again. Some office and guest Wi-Fi networks block devices from reaching each other, and pairing won't help there.
 
 ## The test

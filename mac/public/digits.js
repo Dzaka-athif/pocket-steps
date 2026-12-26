@@ -5,24 +5,26 @@ const DURATION = 460;
 const SETTLE = 'cubic-bezier(0.2, 0.9, 0.25, 1.015)';
 
 export function createDigits(element) {
-  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  const page = element.ownerDocument;
+  const view = page.defaultView;
+  const reduced = view.matchMedia('(prefers-reduced-motion: reduce)');
   let shown = '';
 
   const face = (text) => {
-    const span = document.createElement('span');
+    const span = page.createElement('span');
     span.textContent = text;
     return span;
   };
   return (text) => {
     if (text === shown) return;
-    const isFirst = !shown || document.hidden || reduced.matches;
+    const isFirst = !shown || page.hidden || reduced.matches;
     // Match digits up from the right, so 999 to 1,000 rolls the ones people expect.
     const old = shown.padStart(text.length, ' ');
     const before = [...element.children];
     const isLonger = before.length !== text.length;
     const lefts = isLonger ? before.map((slot) => slot.getBoundingClientRect().left) : [];
-    const size = isLonger ? parseFloat(getComputedStyle(element).fontSize) : 0;
-    if (isLonger) element.replaceChildren(...Array.from(text, () => document.createElement('span')));
+    const size = isLonger ? parseFloat(view.getComputedStyle(element).fontSize) : 0;
+    if (isLonger) element.replaceChildren(...Array.from(text, () => page.createElement('span')));
     let order = 0;
     for (let i = text.length - 1; i >= 0; i--) {
       const slot = element.children[i];
@@ -51,9 +53,9 @@ export function createDigits(element) {
     if (!isLonger || isFirst) return;
     // Make room for the new digit by sliding and shrinking, not jumping.
     const added = text.length - lefts.length;
-    requestAnimationFrame(() => {
+    view.requestAnimationFrame(() => {
       if (element.children.length !== text.length) return;
-      const scale = size / parseFloat(getComputedStyle(element).fontSize) || 1;
+      const scale = size / parseFloat(view.getComputedStyle(element).fontSize) || 1;
       const origin = element.getBoundingClientRect().left;
       const slots = [...element.children];
       const now = slots.map((slot) => slot.getBoundingClientRect().left);

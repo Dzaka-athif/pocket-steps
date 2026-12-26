@@ -45,8 +45,8 @@ body:has(.stale) .sky { opacity: 0.35; }
 .sky::after { content: ''; opacity: 0; background: radial-gradient(70vmax 34svh at 50% var(--horizon), color-mix(in srgb, #ffd2b0 calc(var(--dawn) * 100%), #a9bcff), rgb(120 140 255 / 0.25) 40%, transparent 85%); }
 
 /* The canvas sits in front of the number, so peaks can rise over its feet. */
-#land { position: fixed; z-index: 2; inset: 0; width: 100%; height: 100%; touch-action: pinch-zoom; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
-#land.held { cursor: grabbing; }
+.land, #land { position: fixed; z-index: 2; inset: 0; width: 100%; height: 100%; touch-action: pinch-zoom; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+canvas.held { cursor: grabbing; }
 .count { position: relative; z-index: 1; }
 header, .unit, .state, .waiting, .problem, footer { position: relative; z-index: 3; }
 /* Words never get in the way of a hand reaching for the ground. */
@@ -123,7 +123,8 @@ dd { font-variant-numeric: tabular-nums; }
 .stats.stale dd { color: var(--quiet); }
 
 button { width: fit-content; padding: 0.5rem 0; border: 0; background: none; color: var(--quiet); font: inherit; text-align: start; cursor: pointer; }
-footer button { margin-inline-start: auto; font-size: 0.875rem; }
+.actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0 1.5rem; margin-inline-start: auto; }
+footer button { font-size: 0.875rem; }
 .waiting button { color: var(--blue); }
 
 .panel {
@@ -145,7 +146,7 @@ footer button { margin-inline-start: auto; font-size: 0.875rem; }
 
 @media (hover: hover) and (pointer: fine) {
   button:hover { color: var(--ink); }
-  #land { cursor: grab; }
+  .land, #land { cursor: grab; }
 }
 :focus-visible { outline: 2px solid var(--blue); outline-offset: 3px; border-radius: 0.25rem; }
 
@@ -175,6 +176,19 @@ footer button { margin-inline-start: auto; font-size: 0.875rem; }
   .waiting button { margin-top: 0.5rem; }
   footer { min-height: 0; }
 }
+/* The small window that stays on top. Last, so the rules for short windows above don't win. */
+.float { --count: min(26vw, 52svh); --stand: min(33vw, 52svh); height: 100svh; min-height: 0; padding: 0.625rem 0.875rem 0; overflow: hidden; user-select: none; -webkit-user-select: none; }
+.float .short { --count: min(33vw, 52svh); }
+.float .long { --count: min(20.5vw, 52svh); }
+.float .words { position: relative; z-index: 3; display: flex; justify-content: space-between; gap: 0.75rem; pointer-events: none; font-size: clamp(0.8125rem, 4.2vw, 1.5rem); font-weight: 600; line-height: 1.4; font-variant-numeric: tabular-nums; }
+.float .live { color: var(--ember); }
+.float .detail { flex: none; color: var(--quiet); font-weight: 400; }
+.float .count { order: 0; margin-top: 0.125rem; }
+.float .space { min-height: 0; }
+.float.empty .count { display: none; }
+.float.empty .words { font-size: clamp(1rem, 7vw, 2.5rem); line-height: 1.25; text-wrap: balance; }
+.float.empty .space { flex-grow: 1; margin-top: 1rem; }
+
 @media (forced-colors: active) {
   .problem { border: 1px solid; }
 }

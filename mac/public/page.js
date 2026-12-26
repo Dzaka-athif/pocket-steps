@@ -1,4 +1,5 @@
 import { createDigits } from '/digits.js';
+import { canFloat, openFloat } from '/float.js';
 import { createLandscape } from '/landscape.js';
 import { qrPath, qrRows } from '/qr.js';
 
@@ -16,7 +17,18 @@ let hasNewCode = false; // the code for it has arrived
 let shownLink = null;
 let previous = null; // what the last message said, to notice changes
 
-const land = createLandscape($('land'), { space: $('space'), number: $('count'), footer: $('footer'), onArrive: flash });
+const main = createLandscape($('land'), { space: $('space'), number: $('count'), footer: $('footer'), onArrive: flash });
+let small = null; // the window that stays on top, while it's open
+/** Every landscape on screen does the same thing. */
+const land = Object.fromEntries(
+  ['setPace', 'setSteps', 'setBroken', 'setStill', 'ring'].map((name) => [
+    name,
+    (...values) => {
+      main[name](...values);
+      small?.land[name](...values);
+    },
+  ]),
+);
 /** The wave reaching the horizon lights up the sky for a moment. */
 function flash() {
   $('sky').animate([{ opacity: 0 }, { opacity: 1, offset: 0.18 }, { opacity: 0 }], { duration: 1600, easing: 'ease-out', pseudoElement: '::after' });
@@ -107,6 +119,7 @@ function renderWaiting(isPairing) {
   $('cancel').hidden = !isReplacing;
   if (isReplacing && wasHidden) $('cancel').focus();
   showCode(isPairing ? state.pairingLink : null);
+  small?.show({ number: '', words: isPairing ? 'Pair your iPhone in the Pocket Steps tab' : title });
   announce(`${title} · Pocket Steps`, title);
 }
 
@@ -157,6 +170,13 @@ function renderWalk(walk, now) {
   const perMinute = walk.ended ? (minutes >= 1 ? walk.steps / minutes : 0) : isMoving && walk.cadence * 60;
   set('pace-name', walk.ended ? 'Average a minute' : 'Steps a minute');
   set('pace', perMinute ? number.format(Math.round(perMinute)) : '–');
+
+  let words = isMoving ? 'Live' : 'No new steps';
+  if (isLost) words = serverUp ? `No signal for ${clock(silent)}` : 'Stopped on this Mac';
+  else if (walk.ended) words = 'Walk finished';
+  else if (sinceSteps === null) words = 'Waiting for your first steps';
+  else if (isStalled) words = `No new steps for ${clock(sinceSteps)}`;
+  small?.show({ number: steps, words, extra: isMoving && perMinute ? `${number.format(Math.round(perMinute))} a minute` : '', isLive: isMoving, isStale: isLost });
   $('today-stat').hidden = walk.ended && !isToday(walk.endedAt);
   set('today', walk.today === null ? '–' : number.format(walk.today));
 
@@ -175,6 +195,7 @@ function render() {
   $('check').hidden = !walk;
   $('pair').hidden = !serverUp;
   $('options').hidden = !state?.paired || isPairing;
+  $('float').hidden = !canFloat || (!small && $('options').hidden);
   $('waiting').hidden = showsWalk || !state || !serverUp;
 
   showProblem(serverUp || !state ? null : 'Stopped on this Mac', 'Double-click “Start Pocket Steps” on this Mac to reconnect.');
@@ -184,6 +205,7 @@ function render() {
   else if (state) {
     land.setPace(0);
     announce('Stopped · Pocket Steps', 'Stopped on this Mac', true);
+    small?.show({ number: '', words: 'Stopped on this Mac', isStale: true });
   }
 }
 
@@ -230,6 +252,25 @@ $('cancel').addEventListener('click', () => {
   render();
   $('options').focus();
 });
+
+$('float').addEventListener('click', async () => {
+  if (small) {
+    small.close();
+    return;
+  }
+  // Browsers can refuse, for example when another site already has one open.
+  small = await openFloat({ isStill: isHeldStill, onClose: closed }).catch(() => null);
+  if (!small) return;
+  set('float', 'Close small window');
+  // Browsers slow this page's timers right down when it's hidden, but not the small window's.
+  small.view.setInterval(render, 500);
+  render();
+});
+function closed() {
+  small = null;
+  set('float', 'Keep on top');
+  render();
+}
 
 // Some browsers refuse to remember anything, which is no reason to stop.
 const remembered = {

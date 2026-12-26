@@ -193,6 +193,7 @@ export async function startServer({
     '/ground.js': ['ground.js', 'text/javascript; charset=utf-8'],
     '/digits.js': ['digits.js', 'text/javascript; charset=utf-8'],
     '/grain.svg': ['grain.svg', 'image/svg+xml'],
+    '/float.js': ['float.js', 'text/javascript; charset=utf-8'],
     '/qr.js': ['qr.js', 'text/javascript; charset=utf-8'],
     '/icon.svg': ['icon.svg', 'image/svg+xml'],
     '/icon-lost.svg': ['icon-lost.svg', 'image/svg+xml'],
