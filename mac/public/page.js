@@ -227,10 +227,27 @@ $('cancel').addEventListener('click', () => {
   $('options').focus();
 });
 
+// Some browsers refuse to remember anything, which is no reason to stop.
+const remembered = {
+  get still() {
+    try {
+      return Boolean(localStorage.getItem('still'));
+    } catch {
+      return false;
+    }
+  },
+  set still(isStill) {
+    try {
+      localStorage.setItem('still', isStill ? '1' : '');
+    } catch {}
+  },
+};
+let isHeldStill = remembered.still;
 function holdStill(isStill) {
+  isHeldStill = isStill;
   land.setStill(isStill);
   set('still', isStill ? 'Let the hills move' : 'Pause the hills');
-  localStorage.setItem('still', isStill ? '1' : '');
+  remembered.still = isStill;
 }
-$('still').addEventListener('click', () => holdStill(!localStorage.getItem('still')));
-holdStill(Boolean(localStorage.getItem('still')));
+$('still').addEventListener('click', () => holdStill(!isHeldStill));
+holdStill(isHeldStill);
