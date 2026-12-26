@@ -16,7 +16,7 @@ let hasNewCode = false; // the code for it has arrived
 let shownLink = null;
 let previous = null; // what the last message said, to notice changes
 
-const land = createLandscape($('land'), $('space'), $('footer'));
+const land = createLandscape($('land'), { space: $('space'), number: $('count'), footer: $('footer') });
 const roll = createDigits($('count'));
 const number = new Intl.NumberFormat();
 const relative = new Intl.RelativeTimeFormat(undefined, { numeric: 'auto' });

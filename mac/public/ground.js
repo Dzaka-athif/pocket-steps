@@ -1,9 +1,9 @@
 // The surface of the landscape: a grid that can be pressed, pulled, struck, and
 // left to settle. Rows run into the distance. No drawing happens here.
 
-const SPREAD = 7; // how fast a ripple travels, in ground units per second
+const SPREAD = 5; // how fast a ripple travels, in ground units per second
 const RETURN = 11; // how hard the ground is drawn back to rest
-const DAMPING = 1.5;
+const DAMPING = 1.1;
 const SMOOTHING = 0.0025; // takes out jagged ripples quickly
 const LIMIT = 4; // never throw the ground further than this
 // Always step by the same amount. Uneven steps feed energy in until it flies apart.

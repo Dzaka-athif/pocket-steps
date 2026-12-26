@@ -33,11 +33,12 @@ function noise(x, z) {
   return near + (far - near) * v;
 }
 const ridge = (x, z) => 1 - Math.abs(2 * noise(x, z) - 1);
-/** Height from 0 to about 1. A low path winds through, so there's a way forward. */
-function hill(x, z) {
-  const path = 1.5 * Math.sin(z * 0.11) + 0.8 * Math.sin(z * 0.23 + 2);
+/** Height from 0 to about 1. A low path winds through, so there's a way forward.
+    `wide` is how far the path's banks spread, which depends on the screen. */
+function hill(x, z, wide) {
+  const path = wide * (0.24 * Math.sin(z * 0.11) + 0.12 * Math.sin(z * 0.23 + 2));
   const away = Math.abs(x - path);
-  const banks = smooth(clamp((away - 0.7) / 6.5, 0, 1));
+  const banks = smooth(clamp((away - wide * 0.1) / wide, 0, 1));
   const peaks = 0.62 * ridge(x * 0.17, z * 0.17 + 40) ** 2 + 0.28 * ridge(x * 0.41 + 9, z * 0.41) + 0.1 * noise(x * 1.1, z * 1.1);
   const dunes = 0.09 * noise(x * 0.45 + 70, z * 0.45);
   return banks * peaks + dunes;
@@ -74,7 +75,7 @@ float grain(vec2 p) { return fract(sin(dot(floor(p), vec2(12.9898, 78.233))) * 4
 void main() {
   float y = tall - gl_FragCoord.y;
   float front = smoothstep(fade.x, fade.y, y);
-  float haze = smoothstep(1.0, 0.72, far);
+  float haze = smoothstep(1.0, isLine < 0.5 ? 0.94 : 0.8, far);
   float speck = grain(gl_FragCoord.xy / fade.z) - 0.5;
   vec3 night = vec3(0.020, 0.027, 0.070);
   vec3 blue = vec3(0.115, 0.270, 1.000);
@@ -99,7 +100,7 @@ void main() {
   // With no signal, the lines break up.
   float gap = step(0.52, grain(vec2(gl_FragCoord.x / fade.z / 26.0, far * 60.0)));
   color = mix(color, vec3(0.42, 0.47, 0.66), lost);
-  shown *= mix(1.0, gap * 0.55, lost);
+  shown *= mix(1.0, gap * 0.55, lost) * smoothstep(0.0, 0.035, far); // the nearest ones slip away underfoot
   float a = clamp(shown, 0.0, 1.0) * edge * haze * (1.0 - 0.88 * front);
   gl_FragColor = vec4(color * a, a);
 }`;
@@ -187,8 +188,8 @@ function createPainter(canvas) {
 
 // --- The landscape itself ---------------------------------------------------
 
-/** `space` is the empty element the ground should fill. The hills rise above it. */
-export function createLandscape(canvas, space, footer) {
+/** `space` is the empty element the ground should fill, and `number` stands on the skyline above it. */
+export function createLandscape(canvas, { space, number, footer }) {
   const painter = createPainter(canvas);
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const heights = new Float32Array(ROWS * ACROSS); // screen y of each drawn point
@@ -200,6 +201,9 @@ export function createLandscape(canvas, space, footer) {
   let depth = 1; // pixels from the horizon to the front
   let scale = 1; // pixels per ground unit, at distance 1
   let fadeFrom = 0;
+  let ceiling = 0; // hills may cover the number's feet, and no more
+  let limit = 0; // the same for waves and pulls, which may reach a little higher
+  let wide = 6;
   let colGap = 0.2;
   let ground = null;
   let base = null; // resting height of every point, 0 to 1
@@ -229,7 +233,7 @@ export function createLandscape(canvas, space, footer) {
 
   function fillRow(row) {
     const z = (first + row) * ROW_GAP;
-    for (let c = 0; c < ground.cols; c++) base[row * ground.cols + c] = hill((c - (ground.cols - 1) / 2) * colGap, z);
+    for (let c = 0; c < ground.cols; c++) base[row * ground.cols + c] = hill((c - (ground.cols - 1) / 2) * colGap, z, wide);
   }
 
   /** Smooth height between grid points, so near lines never look faceted. */
@@ -241,6 +245,10 @@ export function createLandscape(canvas, space, footer) {
     return b + 0.5 * t * (c - a + t * (2 * a - 5 * b + 4 * c - d + t * (3 * (b - c) + d - a)));
   }
 
+  /** Slows down smoothly as it nears the top, so the ground never hides the number. */
+  const under = (top, y) => (y > top + 70 ? y : top + 70 * Math.exp((y - top - 70) / 70));
+  const place = (rest, lift, z) => under(limit, under(ceiling, horizon + (scale * (EYE - rest * amplitude())) / z) - (scale * lift) / z);
+
   function measure(row, x) {
     const z = distance(row);
     const col = clamp(columnAt(x, z), 1, ground.cols - 3.001);
@@ -250,14 +258,13 @@ export function createLandscape(canvas, space, footer) {
     const rest = sample(base, i, t);
     const lift = sample(ground.lift, i, t);
     const pace = ground.speed[i] + (ground.speed[i + 1] - ground.speed[i]) * t;
-    return { z, col, rest, lift, pace, y: horizon + (scale * (EYE - rest * amplitude() - lift)) / z };
+    return { z, col, rest, lift, pace, y: place(rest, lift, z) };
   }
 
   function draw() {
     if (!painter || !ground) return;
     const { surface, lines, FLOATS } = painter;
     const gap = (width + 40) / (ACROSS - 1);
-    const tall = amplitude();
     for (let r = 0; r < ROWS; r++) {
       const z = distance(r);
       const deep = clamp((r - crossed + 1) / (ROWS + 1), 0, 1);
@@ -272,7 +279,7 @@ export function createLandscape(canvas, space, footer) {
         const rest = sample(base, g, t);
         const lift = sample(ground.lift, g, t);
         const p = r * ACROSS + i;
-        heights[p] = horizon + (scale * (EYE - rest * tall - lift)) / z;
+        heights[p] = place(rest, lift, z);
         const s = p * FLOATS;
         const pace = ground.speed[g] + (ground.speed[g + 1] - ground.speed[g]) * t;
         surface[s] = -20 + i * gap;
@@ -301,6 +308,11 @@ export function createLandscape(canvas, space, footer) {
           lines[l + 6] = side ? 1 : -1;
         }
       }
+    }
+    // The nearest ground carries on below the screen.
+    for (let i = 0; i < ACROSS; i++) {
+      surface[i * FLOATS + 1] = height + 20;
+      surface.fill(0, i * FLOATS + 3, i * FLOATS + 6);
     }
     painter.paint({ width, height, ratio, bright, dawn: grown, lost, fadeFrom, fadeTo: height });
   }
@@ -341,14 +353,14 @@ export function createLandscape(canvas, space, footer) {
       if (wave > ROWS * ROW_GAP) wave = null;
       else {
         const row = clamp(Math.round(wave / ROW_GAP), 0, ROWS - 1);
-        for (let c = 0; c < ground.cols; c++) ground.speed[row * ground.cols + c] += 3.6;
+        for (let c = 0; c < ground.cols; c++) ground.speed[row * ground.cols + c] += 3.4 * (1 - row / ROWS);
       }
     }
     let hold = null;
     if (finger) {
       const row = clamp((finger.z - NEAR) / ROW_GAP + crossed, 1, ROWS - 2);
       const here = measure(Math.round(row), finger.x);
-      const wanted = EYE - ((finger.y - horizon) * finger.z) / scale - here.rest * amplitude();
+      const wanted = here.lift + ((here.y - finger.y) * finger.z) / scale;
       hold = { col: columnAt(finger.x, finger.z), row, radius: 0.5 + finger.z * 0.055, lift: clamp(wanted, -2.2, 3.2) };
     }
     ground.advance(seconds, hold);
@@ -470,12 +482,16 @@ export function createLandscape(canvas, space, footer) {
     // The farthest line meets the feet of the number. The true horizon is a bit higher.
     const farthest = NEAR + ROWS * ROW_GAP;
     const skyline = box.top;
+    const size = number.offsetParent === null ? 0 : parseFloat(getComputedStyle(number).fontSize);
+    ceiling = skyline - size * 0.2;
+    limit = skyline - size * 0.4;
     horizon = (skyline - (height * NEAR) / farthest) / (1 - NEAR / farthest);
     depth = Math.max(60, height - horizon);
     scale = (depth * NEAR) / EYE;
     fadeFrom = Math.min(footer.getBoundingClientRect().top - 90, skyline + (height - skyline) * 0.55);
     const wanted = Math.max(0.16, ((width + 60) * farthest) / scale / 190);
     const cols = Math.ceil(((width + 60) * farthest) / scale / wanted) + 6;
+    wide = clamp((width * farthest) / scale / 11, 1.8, 6.5);
     if (!ground || cols !== ground.cols || Math.abs(wanted - colGap) > 0.0001) {
       colGap = wanted;
       ground = createGround(ROWS, cols, ROW_GAP, colGap);
@@ -516,7 +532,7 @@ export function createLandscape(canvas, space, footer) {
     },
     /** One big wave to the horizon: every thousand steps, and at the end. */
     ring() {
-      if (reduced.matches || !ground) return;
+      if (reduced.matches || !ground || isStill) return;
       wave = 0;
       change();
     },

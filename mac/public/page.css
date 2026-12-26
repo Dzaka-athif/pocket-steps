@@ -40,6 +40,7 @@ body::before {
     radial-gradient(60vmax 22svh at 50% var(--horizon), rgb(255 104 60 / calc(0.95 * var(--dawn))), rgb(255 63 36 / calc(0.6 * var(--dawn))) 35%, rgb(255 63 36 / 0) 85%),
     radial-gradient(90vmax 46svh at 50% var(--horizon), rgb(35 72 255 / 0.55), rgb(24 54 210 / 0.36) 30%, rgb(14 32 130 / 0.16) 62%, rgb(5 7 18 / 0));
 }
+body:has(.stale)::before { opacity: 0.35; }
 /* A little grain, or the dark blues show up as stripes. */
 body::after { background: url('/grain.svg'); }
 
@@ -68,6 +69,7 @@ h1 { font-weight: 700; text-wrap: balance; }
   font-variant-numeric: tabular-nums;
   transition: color 300ms ease;
 }
+body::before { transition: opacity 300ms ease; }
 .short { --count: min(32vw, 40svh); }
 .long { --count: min(20vw, 40svh); }
 /* A leading 1 has empty space on its left, so pull it in line with the words above. */
@@ -141,7 +143,7 @@ footer button { margin-inline-start: auto; font-size: 0.875rem; }
 .unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 @media (max-width: 40rem) {
-  dl { gap: 0.75rem 1.25rem; }
+  dl { gap: 0.75rem 1rem; }
   footer { gap: 0.75rem 1rem; }
   .stats dd { font-size: 1.375rem; }
 }
@@ -155,11 +157,8 @@ footer button { margin-inline-start: auto; font-size: 0.875rem; }
 @media (max-height: 32rem) {
   header { display: none; }
   main { padding-top: 0; }
-  .walk { --caption: 1.125rem; display: block; }
-  .walk h1 { display: inline; }
-  .unit, .state { display: inline-block; margin-inline-end: 0.75rem; }
-  .count { position: absolute; top: calc(clamp(1rem, 3svh, 2.25rem) + 1.5rem); }
-  .walk { min-height: calc(var(--count) + 1.5rem); }
+  .walk { --caption: 1.125rem; display: grid; grid-template-columns: auto 1fr; column-gap: 0.75rem; }
+  .count { grid-column: 1 / -1; }
   .problem { bottom: 4.5rem; padding: 0.5rem 0.75rem; font-size: 1rem; }
   .space { min-height: 3.5rem; }
   .waiting button { margin-top: 0.5rem; }
@@ -169,6 +168,6 @@ footer button { margin-inline-start: auto; font-size: 0.875rem; }
   .problem { border: 1px solid; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .count { transition: none; }
+  .count, body::before { transition: none; }
   #still { display: none; }
 }
