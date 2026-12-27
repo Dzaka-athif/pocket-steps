@@ -93,7 +93,7 @@ export const codeKeys = keysFrom;
 export const pairingLink = (secret) => `pocketsteps://pair?v=2&k=${toBase64URL(secret)}`;
 
 const BEAT_MS = 25_000; // Supabase hangs up after about a minute without one
-const ANSWER_MS = 10_000;
+const ANSWER_MS = 6000;
 const LONGEST_WAIT_MS = 15_000;
 
 /**
@@ -199,6 +199,12 @@ export function openLine({ project, onChange = () => {}, Socket = globalThis.Web
         waitingSince ??= now();
         push('phoenix', 'heartbeat', {});
       }
+    },
+    /** The iPhone went quiet. Finds out if this connection died without saying so. */
+    check() {
+      if (socket?.readyState !== 1 || waitingSince !== null || now() - beatAt < 5000) return;
+      beatAt = -Infinity;
+      this.tick();
     },
     /** Try again now, for example when the computer is back online. */
     hurry() {

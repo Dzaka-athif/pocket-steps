@@ -1,12 +1,11 @@
 # Pocket Steps
 
-Shows your iPhone's live step count in a browser tab on your Mac while the phone stays in your pocket.
+Shows your iPhone's live step count in a browser tab on any computer while the phone stays in your pocket.
 
-This is a prototype with one question to answer: **do steps keep arriving while the phone is locked?**
-
-- `ios/` is the iPhone app. It counts steps and sends them over Wi-Fi.
-- `mac/` is a small server that receives them and shows the page. It has no dependencies to install.
-- `demo/` is an online version of the page with pretend steps.
+- `ios/` is the iPhone app. It counts steps and sends them to the page.
+- `web/` is the website, https://pocket-steps.vercel.app. Steps reach it over the internet, encrypted, and there's nothing to install on the computer.
+- `mac/` holds the page itself, and a small server that shows it on a Mac over your own Wi-Fi instead.
+- `demo/` is the page with pretend steps, at https://pocket-steps.vercel.app/demo/.
 - `supabase/` holds the leaderboard's tables and rules.
 
 ## Set up the iPhone app (once)
@@ -22,6 +21,16 @@ You need Xcode, and an iPhone on iOS 26 or later.
 7. If the iPhone says the developer isn't trusted, go to Settings > General > VPN & Device Management and trust your account.
 
 With a free account the app stops opening after 7 days. Press Run in Xcode again to renew it.
+
+## Use the website
+
+1. Open https://pocket-steps.vercel.app on the computer. It shows a code.
+2. Point the iPhone's Camera at it, tap **Pocket Steps**, then **Connect**. You only do this once.
+3. Tap **Start walk** in the app, lock the phone and put it in your pocket. Always start the walk before locking: iOS pauses the app on lock unless a walk is running.
+
+They don't need to be on the same Wi-Fi. The iPhone works with one browser at a time, so scan the code again to move to another computer. To disconnect, tap the words at the top of the iPhone app and choose **Disconnect the web page**.
+
+The iPhone can be connected to the website and to a Mac at the same time. The rest of this page up to **Your past year** is about the Mac.
 
 ## Pair your iPhone with your Mac (once)
 
@@ -68,7 +77,7 @@ Open **History** on the page or in the iPhone app to see your steps and workouts
 
 ## The leaderboard
 
-Click **Leaderboard** on the page, pick a nickname and you're in. There's no email or password. Everyone is on one global board, and you can also make groups and send friends the invite code. They need Pocket Steps on their own Mac and iPhone.
+Click **Leaderboard** on the page, pick a nickname and you're in. There's no email or password. Everyone is on one global board, and you can also make groups and send friends the invite code. They need the iPhone app and the website or a Mac of their own.
 
 - **Live** is the walk someone is on now, updated about every 10 seconds.
 - **Every other column counts whole days**, not only walks. The totals come from the iPhone's motion sensor, and from Health if you allow it.
@@ -77,17 +86,19 @@ Click **Leaderboard** on the page, pick a nickname and you're in. There's no ema
 - Others see your nickname, your steps for each period and the walk you're on, but not when you walked. In **Groups and settings** you can hide from the global board or delete yourself.
 - Nothing is sent before you join. After that, this Mac sends your total for each day of this month and last month, the steps and start of the walk you're on, and your time zone. When you walked isn't kept.
 - The motion sensor remembers 7 days. To add the rest, open **History** in the iPhone app and tap **Allow steps and workouts from Health**. Steps typed into Health by hand don't count.
-- Your place is tied to this Mac, in `~/Library/Application Support/Pocket Steps/leaderboard.json`. If that file is lost, you start again with a new nickname.
+- Your place is tied to the browser you joined in, or to the Mac, in `~/Library/Application Support/Pocket Steps/leaderboard.json`. If that's cleared, you start again with a new nickname. The website and the Mac count as two people, so join in only one of them.
 
 It runs on Supabase. The tables and rules are in `supabase/migrations/`, and `mac/leaderboard.mjs` talks to them. To check the rules against the real database without leaving anything behind, run `supabase db query --remote -f supabase/tests/leaderboard.sql`.
 
 ## Good to know
 
 - The walk runs as a workout to stay awake, but it isn't saved to Health. Your iPhone still records the steps as usual.
-- The page is only reachable from this Mac.
+- The Mac's page is only reachable from that Mac.
 - The connection from the phone is encrypted, and only the iPhone you paired can send steps.
 
 ## How the connection is protected
+
+### The Mac
 
 The code on the page holds the fingerprint of this Mac's certificate and a one-time password that works for a few minutes. The iPhone connects with TLS 1.3, checks the fingerprint before sending anything, then trades the password for a random secret that only the two of them know. Every later connection checks both.
 
@@ -97,6 +108,16 @@ The code on the page holds the fingerprint of this Mac's certificate and a one-t
 
 The code lives in `mac/pairing.mjs`, `ios/PocketSteps/PairedMac.swift` and `ios/PocketSteps/MacLink.swift`.
 
+### The website
+
+The code holds a random secret that works for 5 minutes. The iPhone and the page each make a new P-256 key pair and swap the public halves, sealed with that secret. Both work out the same keys from them, one for each direction, so a photo of the code is no use afterwards. Messages are sealed with AES-GCM and numbered, so an old one can't be played again.
+
+- Supabase Realtime carries the messages and doesn't store them. It sees scrambled bytes, a random channel name, when they were sent and from which internet address, but not your steps or the keys.
+- The browser keeps the keys, your past year and your last walk in its own storage. The keys can't be read out of it, but anyone who uses your browser can open the page. Clearing the site's data forgets the iPhone.
+- On the iPhone, the keys are in the Keychain and never leave the phone.
+
+The code lives in `web/link.js`, `web/receiver.js`, `ios/PocketSteps/PairedPage.swift`, `ios/PocketSteps/WebLink.swift` and `ios/PocketSteps/Realtime.swift`.
+
 ## Design
 
 The look is described in [BRAND.md](BRAND.md). Read it before changing the page or the app.
@@ -105,6 +126,8 @@ The look is described in [BRAND.md](BRAND.md). Read it before changing the page 
 
 In `mac`, run `npm run demo` and open http://localhost:4757 for a pretend walk. It doesn't touch your real walks, your paired iPhone or the real leaderboard. Run the tests with `npm test`.
 
-## The online demo
+## The website's build
 
-`demo/` turns the same page into a website with a pretend walk, for showing the design. It can't receive real steps: those only travel from your iPhone to your Mac. Vercel builds it with `node demo/build.mjs`, using the settings in `vercel.json`.
+`node web/build.mjs` puts the website in `web/dist/`: the page from `mac/public/` with `web/source.js` in place of the Mac's, and the demo in `demo/`. Vercel runs it on every push to `main`, using the settings in `vercel.json`. To see it on this computer, run `node web/serve.mjs` and open http://localhost:4790. The tests are in `web/test/`: run `npm test` in `web`.
+
+To walk without an iPhone, read the address in the code with any QR reader and run `node web/pretend-phone.mjs '<address>'`.

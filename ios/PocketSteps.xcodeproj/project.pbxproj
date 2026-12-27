@@ -169,9 +169,9 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Config/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "Pocket Steps";
-				INFOPLIST_KEY_NSHealthShareUsageDescription = "Pocket Steps shows your past year of steps and workouts on your Mac. If you join the leaderboard, your total steps for each day of this month and last month go there too.";
+				INFOPLIST_KEY_NSHealthShareUsageDescription = "Pocket Steps shows your past year of steps and workouts on your computer. If you join the leaderboard, your total steps for each day of this month and last month go there too.";
 				INFOPLIST_KEY_NSHealthUpdateUsageDescription = "Pocket Steps runs your walk as a workout so it keeps counting while your phone is locked.";
-				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "Pocket Steps sends your live step count to your Mac over Wi-Fi.";
+				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "Pocket Steps can send your live step count to a Mac on the same Wi-Fi.";
 				INFOPLIST_KEY_NSMotionUsageDescription = "Pocket Steps counts your steps while you walk.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -198,9 +198,9 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Config/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "Pocket Steps";
-				INFOPLIST_KEY_NSHealthShareUsageDescription = "Pocket Steps shows your past year of steps and workouts on your Mac. If you join the leaderboard, your total steps for each day of this month and last month go there too.";
+				INFOPLIST_KEY_NSHealthShareUsageDescription = "Pocket Steps shows your past year of steps and workouts on your computer. If you join the leaderboard, your total steps for each day of this month and last month go there too.";
 				INFOPLIST_KEY_NSHealthUpdateUsageDescription = "Pocket Steps runs your walk as a workout so it keeps counting while your phone is locked.";
-				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "Pocket Steps sends your live step count to your Mac over Wi-Fi.";
+				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "Pocket Steps can send your live step count to a Mac on the same Wi-Fi.";
 				INFOPLIST_KEY_NSMotionUsageDescription = "Pocket Steps counts your steps while you walk.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;

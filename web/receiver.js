@@ -232,6 +232,8 @@ export async function openReceiver({ project, store, onState, onUp, onDown, tell
     hurry: () => line.hurry(),
     tick() {
       line.tick();
+      const quiet = now() - heardAt;
+      if (link && quiet > 8000 && quiet < 20_000) line.check();
       if (downSince !== null && !saysDown && now() - downSince > PATIENCE_MS) {
         saysDown = true;
         onDown();

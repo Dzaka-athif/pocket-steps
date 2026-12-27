@@ -110,7 +110,7 @@ No libraries. The landscape is about 11 KB compressed and should take under 2 ms
 
 ## Where it lives
 
-Mac, in `mac/public/`: `page.css` (colors, type, layout, sky), `landscape.js` (the hills, light and touch), `ground.js` (how the ground moves), `digits.js` (the rolling number), `float.js` (the small window), `views.js` (which view is open), `board.js` (the leaderboard), `history.js` (History), `periods.js` (its sums and words), `page.js` (states), `qr.js` (the pairing code), `grain.svg`, `icon.svg` and `icon-lost.svg`.
+Mac, in `mac/public/`: `page.css` (colors, type, layout, sky), `landscape.js` (the hills, light and touch), `ground.js` (how the ground moves), `digits.js` (the rolling number), `float.js` (the small window), `views.js` (which view is open), `board.js` (the leaderboard), `history.js` (History), `periods.js` (its sums and words), `page.js` (states), `qr.js` (the pairing code), `grain.svg`, `icon.svg` and `icon-lost.svg`. The website uses the same files, with its own words in `web/source.js`.
 
 iPhone, in `ios/PocketSteps/`: `Theme.swift` (colors), `WalkScreen.swift` (layout and states), `HistoryScreen.swift` (History), `Period.swift` (its sums and words), `Sky.swift` (the light), `Landscape.swift` (the hills and touch), `Ground.swift` (how the ground moves), `LandscapeRenderer.swift` (drawing) and `LandscapeView.swift` (fingers and resting). The numbers in them match the web versions, so change both together.
 

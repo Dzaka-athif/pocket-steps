@@ -115,7 +115,7 @@ final class WalkTracker: NSObject {
         if case .connected(let name) = macStatus { return .connected("Connected to \(name)") }
         switch pageStatus {
         case .offline: return .looking("Connecting…")
-        case .waiting: return .looking("Open \(WebLink.site) to watch")
+        case .waiting: return .looking("Not open on your computer")
         case .connected, .unpaired: break
         }
         switch macStatus {

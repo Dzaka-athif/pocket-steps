@@ -201,7 +201,7 @@ struct HistoryScreen: View {
             if history != nil {
                 Text(allowHealth == nil
                     ? "No steps found. In Settings, open Health, then Data Access, and let Pocket Steps read steps and workouts."
-                    : "Your steps and workouts stay on this iPhone and your Mac.")
+                    : "Your steps and workouts stay on this iPhone and your computer.")
                     .font(.title3)
                     .foregroundStyle(Theme.quiet)
             }

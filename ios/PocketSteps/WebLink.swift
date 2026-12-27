@@ -230,6 +230,7 @@ final class WebLink: @unchecked Sendable {
         timer.setEventHandler { [weak self] in
             guard let self else { return }
             line.tick()
+            if (8...20).contains(Date().timeIntervalSince(heardAt)) { line.check() }
             pairing?.hello()
             showStatus()
         }
