@@ -2,8 +2,9 @@
 --
 -- What each person can see:
 --   their own walks, in full;
---   for everyone on a board: nickname, steps today, this week and in total, and,
---   while they're walking, the steps of that walk. Never past walks, or when they were.
+--   for everyone on a board: nickname, steps today, yesterday, over the last 7 and
+--   30 finished days and in total, and, while they're walking, the steps of that
+--   walk. Never past walks, or when they were.
 -- Everyone is on the global board unless they turn it off, so the app has to say
 -- so when they pick a nickname.
 -- Nobody writes to these tables directly. Every change goes through a function
@@ -14,7 +15,7 @@ create table public.people (
   nickname text not null check (char_length(nickname) between 1 and 24 and nickname = btrim(nickname)),
   -- Whether they show up on the global board. Groups are separate.
   is_global boolean not null default true,
-  -- Their day and week start at midnight where they are.
+  -- Their day starts at midnight where they are.
   time_zone text not null,
   created_at timestamptz not null default now()
 );
@@ -50,17 +51,29 @@ create table public.walks (
 create index walks_person_started on public.walks (person_id, started_at desc);
 create index walks_started on public.walks (started_at);
 
+-- Steps for each day, by the walker's own calendar. The boards read this. A walk past
+-- midnight is split between both days.
+create table public.days (
+  person_id uuid not null references public.people on delete cascade,
+  day date not null,
+  steps integer not null check (steps >= 0),
+  primary key (person_id, day)
+);
+create index days_day on public.days (day);
+
 alter table public.people enable row level security;
 alter table public.groups enable row level security;
 alter table public.members enable row level security;
 alter table public.walks enable row level security;
+alter table public.days enable row level security;
 
 -- Supabase lets signed-in people reach new tables by default. Take that away,
 -- then allow only reading your own rows.
-revoke all on public.people, public.groups, public.members, public.walks from anon, authenticated;
-grant select on public.people, public.walks to authenticated;
+revoke all on public.people, public.groups, public.members, public.walks, public.days from anon, authenticated;
+grant select on public.people, public.walks, public.days to authenticated;
 create policy "Read yourself" on public.people for select to authenticated using (id = (select auth.uid()));
 create policy "Read your own walks" on public.walks for select to authenticated using (person_id = (select auth.uid()));
+create policy "Read your own days" on public.days for select to authenticated using (person_id = (select auth.uid()));
 
 -- Every function runs with the owner's rights, so each one checks who is asking.
 
@@ -154,9 +167,12 @@ language plpgsql security definer set search_path = '' as $$
 declare
   person uuid := public.me();
   until timestamptz := least(coalesce(save_walk.ended_at, now()), now());
+  zone text;
+  saved public.walks;
+  added integer;
 begin
   -- One at a time for each person, so two walks can't slip past the checks together.
-  perform 1 from public.people p where p.id = person for update;
+  select p.time_zone into zone from public.people p where p.id = person for update;
   if save_walk.started_at > now() + interval '2 minutes' or save_walk.started_at < now() - interval '7 days'
      or until < save_walk.started_at - interval '2 minutes' or until - save_walk.started_at > interval '12 hours' then
     raise exception 'Those times don''t look right' using errcode = 'P0001';
@@ -172,66 +188,101 @@ begin
   ) then
     raise exception 'You were already on a walk then' using errcode = 'P0001';
   end if;
+  select * into saved from public.walks w where w.id = save_walk.id;
+  -- Only your own walk, and never one that has ended.
+  if saved.id is not null
+     and (saved.person_id <> person or saved.ended_at is not null or saved.started_at <> save_walk.started_at) then
+    return;
+  end if;
+  added := greatest(save_walk.steps - coalesce(saved.steps, 0), 0);
   insert into public.walks as w (id, person_id, steps, started_at, ended_at)
   values (save_walk.id, person, save_walk.steps, save_walk.started_at,
           case when save_walk.ended_at is null then null else greatest(until, save_walk.started_at) end)
   on conflict on constraint walks_pkey do update
-    set steps = greatest(w.steps, excluded.steps), ended_at = excluded.ended_at, updated_at = now()
-    -- Only your own walk, and never one that has ended.
-    where w.person_id = person and w.ended_at is null and w.started_at = excluded.started_at;
+    set steps = greatest(w.steps, excluded.steps), ended_at = excluded.ended_at, updated_at = now();
+  -- New steps go to the day they were reported for. An ending the phone could only send
+  -- later still goes to the day the walk ended, so a finished day can grow then.
+  if added > 0 then
+    insert into public.days as d (person_id, day, steps) values (person, (until at time zone zone)::date, added)
+    on conflict on constraint days_pkey do update set steps = d.steps + excluded.steps;
+  end if;
 end $$;
 
-/* When someone's day or week began: midnight, or Monday, where they are. */
-create function public.began(part text, time_zone text) returns timestamptz
-language sql stable set search_path = '' as $$
-  select date_trunc(began.part, now() at time zone began.time_zone) at time zone began.time_zone
+/* What each board counts, as the first and last day, in days ago. Only today moves
+   while people walk. The rest are finished days, each by the walker's own midnight,
+   so everyone always has the same number of them wherever they live. */
+create function public.days_ago(period text) returns integer[]
+language sql immutable set search_path = '' as $$
+  select case days_ago.period
+    when 'today' then array[0, 0]
+    when 'yesterday' then array[1, 1]
+    when 'week' then array[7, 1]
+    when 'month' then array[30, 1]
+  end
 $$;
 
 /* One row for each person. `live` is the steps of the walk they're on now, or null
-   when they aren't walking. A walk counts for the day it started. Both boards use this. */
+   when they aren't walking. Both boards use this. */
 create function public.board(person_ids uuid[])
-returns table (person_id uuid, nickname text, live integer, today bigint, week bigint, total bigint)
+returns table (person_id uuid, nickname text, live integer, today bigint, yesterday bigint, week bigint, month bigint, total bigint)
 language sql stable security definer set search_path = '' as $$
   select p.id, p.nickname,
     -- A phone that goes quiet for a minute isn't live any more.
-    max(w.steps) filter (where w.ended_at is null and w.updated_at > now() - interval '1 minute'),
-    coalesce(sum(w.steps) filter (where w.started_at >= public.began('day', p.time_zone)), 0)::bigint,
-    coalesce(sum(w.steps) filter (where w.started_at >= public.began('week', p.time_zone)), 0)::bigint,
-    coalesce(sum(w.steps), 0)::bigint
-  from public.people p left join public.walks w on w.person_id = p.id
+    (select max(w.steps) from public.walks w
+     where w.person_id = p.id and w.ended_at is null and w.updated_at > now() - interval '1 minute'
+       and w.started_at > now() - interval '12 hours'),
+    coalesce(sum(d.steps) filter (where d.day = here.today), 0)::bigint,
+    coalesce(sum(d.steps) filter (where d.day = here.today - 1), 0)::bigint,
+    coalesce(sum(d.steps) filter (where d.day between here.today - 7 and here.today - 1), 0)::bigint,
+    coalesce(sum(d.steps) filter (where d.day between here.today - 30 and here.today - 1), 0)::bigint,
+    coalesce(sum(d.steps), 0)::bigint
+  from public.people p
+  cross join lateral (select (now() at time zone p.time_zone)::date as today) here
+  left join public.days d on d.person_id = p.id
   where p.id = any (board.person_ids)
-  group by p.id
+  group by p.id, here.today
 $$;
 
-/* Places go by this week's steps. */
-create function public.group_board(group_id uuid)
-returns table (place bigint, nickname text, live integer, today bigint, week bigint, total bigint, is_me boolean)
+/* `period` is today, yesterday, week or month, and decides the places. */
+create function public.group_board(group_id uuid, period text default 'today')
+returns table (place bigint, nickname text, live integer, today bigint, yesterday bigint, week bigint, month bigint, total bigint, is_me boolean)
 language plpgsql stable security definer set search_path = '' as $$
 begin
   -- The same answer whether the group doesn't exist or you're not in it.
   if not exists (select 1 from public.members m where m.group_id = group_board.group_id and m.person_id = auth.uid()) then
     raise exception 'You''re not in this group' using errcode = 'P0001';
   end if;
+  if public.days_ago(group_board.period) is null then
+    raise exception 'Unknown period' using errcode = 'P0001';
+  end if;
   return query
-    select rank() over (order by b.week desc), b.nickname, b.live, b.today, b.week, b.total, b.person_id = auth.uid()
+    select rank() over (order by case group_board.period
+        when 'today' then b.today when 'yesterday' then b.yesterday when 'week' then b.week else b.month end desc),
+      b.nickname, b.live, b.today, b.yesterday, b.week, b.month, b.total, b.person_id = auth.uid()
     from public.board(array(select m.person_id from public.members m where m.group_id = group_board.group_id)) b
     order by 1, b.nickname;
 end $$;
 
-/* The first 100 who walked this week, and always your own place if you're on it. */
-create function public.global_board()
-returns table (place bigint, nickname text, live integer, today bigint, week bigint, total bigint, is_me boolean)
+/* The first 100 for that period, and always your own place if you walked in it. */
+create function public.global_board(period text default 'today')
+returns table (place bigint, nickname text, live integer, today bigint, yesterday bigint, week bigint, month bigint, total bigint, is_me boolean)
 language plpgsql stable security definer set search_path = '' as $$
 declare
   person uuid := public.me();
+  span integer[] := public.days_ago(global_board.period);
 begin
+  if span is null then
+    raise exception 'Unknown period' using errcode = 'P0001';
+  end if;
   return query
     with walked as (
-      select w.person_id, sum(w.steps)::bigint as steps
-      from public.walks w join public.people p on p.id = w.person_id
-      -- The first check is only there to skip old walks quickly.
-      where w.started_at > now() - interval '8 days' and w.started_at >= public.began('week', p.time_zone) and p.is_global
-      group by w.person_id
+      select d.person_id, sum(d.steps)::bigint as steps
+      from public.days d join public.people p on p.id = d.person_id
+      where p.is_global
+        -- Only there to skip old days quickly. Dates differ by a day at most around the world.
+        and d.day >= (now() at time zone 'UTC')::date - span[1] - 1
+        and d.day between (now() at time zone p.time_zone)::date - span[1] and (now() at time zone p.time_zone)::date - span[2]
+      group by d.person_id
     ), placed as (
       select walked.person_id, rank() over (order by walked.steps desc) as place,
         row_number() over (order by walked.steps desc, walked.person_id) as line
@@ -239,7 +290,7 @@ begin
     ), shown as (
       select placed.* from placed where placed.line <= 100 or placed.person_id = person
     )
-    select shown.place, b.nickname, b.live, b.today, b.week, b.total, b.person_id = person
+    select shown.place, b.nickname, b.live, b.today, b.yesterday, b.week, b.month, b.total, b.person_id = person
     from shown join public.board(array(select shown.person_id from shown)) b on b.person_id = shown.person_id
     order by shown.place, b.nickname;
 end $$;
@@ -273,6 +324,6 @@ create trigger clear_empty_group after delete on public.members
 revoke execute on all functions in schema public from public, anon, authenticated;
 grant execute on function
   public.set_profile(text, text), public.set_global(boolean), public.create_group(text), public.join_group(text), public.leave_group(uuid),
-  public.my_groups(), public.save_walk(uuid, integer, timestamptz, timestamptz), 
-  public.group_board(uuid), public.global_board(), public.walking_now(), public.delete_me()
+  public.my_groups(), public.save_walk(uuid, integer, timestamptz, timestamptz),
+  public.group_board(uuid, text), public.global_board(text), public.walking_now(), public.delete_me()
 to authenticated;
