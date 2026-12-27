@@ -24,13 +24,15 @@ The lines run from strong blue in the valley to icy white on the slopes and embe
 
 The system font (San Francisco), so there is nothing to license or load.
 
-- **Count:** extra bold, italic, tight, with equal-width digits. Always the largest and brightest thing on screen. The lean is what makes it feel fast, so nothing else is italic.
+- **Count:** extra bold, italic, tight, with equal-width digits. Always the largest and brightest thing on screen. The lean is what makes it feel fast. Only the one big figure of a view leans: the count, a period's headline, your place.
 - **Headings:** bold and tight, upright. **Values:** semibold. **Labels:** regular, quiet.
 - Sentence case, plain words.
 
 ## Layout
 
-What the number is and whether it's live, then the count standing on the skyline, then the ground running to the edges. Time, pace and today's total sit at the bottom with "Options". The ground fades out completely before it reaches them. The page always fits the screen without scrolling. The horizon never jumps when the number gets longer. No cards or drawings. History, the leaderboard and Options open as one panel at a time, on request, and never cover the number on a normal window.
+What the number is and whether it's live, then the count standing on the skyline, then the ground running to the edges. Time, pace and today's total sit at the bottom with "Options". The ground fades out completely before it reaches them. The page always fits the screen without scrolling. The horizon never jumps when the number gets longer. Options and other settings open as one panel at a time, on request.
+
+Walk, History and Leaderboard are three views of the same landscape, chosen at the top. Each has one big figure and one horizon. When you leave Walk, the live count moves up beside its name, in ember, so it's never out of view. Changing view lets the ground sink and rise again.
 
 - Hills stand in front of the number but only reach the tail of its comma. If they hide it, 5,006 reads as 5.006.
 - Peaks need room to stand up. If they're squeezed under a limit they turn into one flat edge.
@@ -66,10 +68,11 @@ What the number is and whether it's live, then the count standing on the skyline
 
 ## The leaderboard
 
-A plain table in a panel, opened from the bottom of the page. It shows place, name, live steps, and steps for the chosen period.
+Your place is the big figure, standing on the horizon. Beside it, a table: place, name, live steps, and steps for the chosen period.
 
+- Under each name, a line as long as that person's share of the leader's steps. You see how close it is without reading.
 - Live is its own column on every period, in ember. It's what no other step app has.
-- Only Today moves. The line above the table says which days are counted.
+- Only Today moves. The words by your place say which days are counted.
 - Every period counts whole days, never only walks. Mixing the two would make the places unfair.
 - Your own row is bold and says "(you)", never just a color.
 - Say who can see what before someone joins, not after.
@@ -77,12 +80,16 @@ A plain table in a panel, opened from the bottom of the page. It shows place, na
 
 ## History
 
-A panel with two views, Steps and Workouts. One bar for each month, and a list of the days or workouts in the month you pick.
+Day, week, month, 6 months and year, for Steps or Workouts. The bars stand on the horizon and light the ground at their feet.
 
-- Wide and low, so it covers the hills and never the number.
-- The bars are one blue, and the chosen month is lighter. Ember stays reserved for "Live".
-- Every bar's value can be read in words: on hover, by screen readers, and in the list.
+- The big figure is the period's. While you point at a bar, or slide a finger over it, it's that bar's.
+- Click a bar to go into it: a month from the year, a week from 6 months, a day from a week or month. Arrows go to the period before and after.
+- The hills and the sunrise grow with the average you're looking at, so a strong month looks like one.
+- The bars are one blue, brighter the taller they are. Ember stays reserved for "Live".
+- One headline and two or three figures. No trends, scores or advice.
+- Every bar can be read in words, by keyboard and by screen readers.
 - Averages leave out today, because it isn't over.
+- Words never sit straight on the hills. Lists get a panel.
 - Say that it stays on the iPhone and this Mac.
 
 ## Weight
@@ -99,10 +106,10 @@ No libraries. The landscape is about 11 KB compressed and should take under 2 ms
 
 ## Where it lives
 
-Mac, in `mac/public/`: `page.css` (colors, type, layout, sky), `landscape.js` (the hills, light and touch), `ground.js` (how the ground moves), `digits.js` (the rolling number), `float.js` (the small window), `board.js` (the leaderboard), `history.js` (the past year), `page.js` (states), `qr.js` (the pairing code), `grain.svg`, `icon.svg` and `icon-lost.svg`.
+Mac, in `mac/public/`: `page.css` (colors, type, layout, sky), `landscape.js` (the hills, light and touch), `ground.js` (how the ground moves), `digits.js` (the rolling number), `float.js` (the small window), `views.js` (which view is open), `board.js` (the leaderboard), `history.js` (History), `periods.js` (its sums and words), `page.js` (states), `qr.js` (the pairing code), `grain.svg`, `icon.svg` and `icon-lost.svg`.
 
-iPhone, in `ios/PocketSteps/`: `Theme.swift` (colors), `WalkScreen.swift` (layout and states), `Sky.swift` (the light), `Landscape.swift` (the hills and touch), `Ground.swift` (how the ground moves), `LandscapeRenderer.swift` (drawing) and `LandscapeView.swift` (fingers and resting). The numbers in them match the web versions, so change both together.
+iPhone, in `ios/PocketSteps/`: `Theme.swift` (colors), `WalkScreen.swift` (layout and states), `HistoryScreen.swift` (History), `Period.swift` (its sums and words), `Sky.swift` (the light), `Landscape.swift` (the hills and touch), `Ground.swift` (how the ground moves), `LandscapeRenderer.swift` (drawing) and `LandscapeView.swift` (fingers and resting). The numbers in them match the web versions, so change both together.
 
 ## Where it came from
 
-A landscape of lines: [Colony](https://colony.tech/). Light, grain and black: [Raycast](https://www.raycast.com/). Huge, tight lettering: [Jitter](https://jitter.video/). A picture that answers the mouse: [Contour](https://contourholdings.ai/). Learn from them. Don't copy their logos, art or words.
+A landscape of lines: [Colony](https://colony.tech/). Light, grain and black: [Raycast](https://www.raycast.com/). Huge, tight lettering: [Jitter](https://jitter.video/). A picture that answers the mouse: [Contour](https://contourholdings.ai/). One headline over plain bars: Apple Health. Lines behind list rows: [Plausible](https://plausible.io/). Learn from them. Don't copy their logos, art or words.

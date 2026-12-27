@@ -185,6 +185,9 @@ fieldset :focus-visible + span { outline: 2px solid var(--blue); outline-offset:
 .choices:has(label:nth-of-type(4) :checked) label:first-of-type::before { transform: translateX(300%); }
 .choices:has(label:nth-of-type(5) :checked) label:first-of-type::before { transform: translateX(400%); }
 
+/* Until the first answer there's nothing to say. */
+.unread .headline, .unread .chart { visibility: hidden; }
+
 /* The figure is set like the count, because it's the same kind of number. */
 .headline { display: flex; align-items: flex-end; gap: 0.5rem 1.25rem; margin-top: clamp(0.25rem, 2svh, 1.25rem); }
 .figure { font-size: clamp(3.25rem, min(9.5vw, 15svh), 8.5rem); font-weight: 800; font-style: italic; line-height: 0.95; letter-spacing: -0.04em; font-variant-numeric: tabular-nums; white-space: nowrap; }

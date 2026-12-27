@@ -81,8 +81,9 @@ function render(isNew = false) {
   const today = dateOf(Date.now());
   period = periodOf(history, { metric, range, day, today });
   const isEmpty = !Object.keys(history.days).length && !history.workouts.length;
+  $('history-view').classList.remove('unread');
   $('history-view').classList.toggle('nothing', isEmpty);
-  $('history-view').classList.toggle('with-list', metric === 'workouts');
+  $('history-view').classList.toggle('with-list', metric === 'workouts' && period.rows.length > 0);
   $('history-view').dataset.range = range;
   document.querySelector(`[name=metric][value=${metric}]`).checked = true;
   document.querySelector(`[name=range][value=${range}]`).checked = true;
@@ -126,7 +127,7 @@ function render(isNew = false) {
 
 async function refresh() {
   const answer = await fetch('/history').then((response) => (response.ok ? response.json() : null)).catch(() => null);
-  set('history-problem', answer ? '' : history ? 'Couldn’t update this. It may be out of date.' : 'Couldn’t read your history. Refresh the page to try again.');
+  set('history-problem', answer ? '' : history ? 'Couldn’t update this. It may be out of date.' : 'Couldn’t read your history. Trying again…');
   const isFirst = !history;
   if (answer) history = answer;
   render(isFirst);
