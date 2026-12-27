@@ -1,3 +1,4 @@
+import '/board.js';
 import { createDigits } from '/digits.js';
 import { canFloat, openFloat } from '/float.js';
 import { createLandscape } from '/landscape.js';
@@ -195,6 +196,7 @@ function render() {
   $('check').hidden = !walk;
   $('pair').hidden = !serverUp;
   $('options').hidden = !state?.paired || isPairing;
+  $('leaderboard').hidden = !state?.hasLeaderboard || !serverUp || isPairing;
   $('float').hidden = !canFloat || (!small && $('options').hidden);
   $('waiting').hidden = showsWalk || !state || !serverUp;
 

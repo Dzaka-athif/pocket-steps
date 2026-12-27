@@ -1,0 +1,7 @@
+# Only what differs from Supabase's defaults. "supabase config push" changes
+# nothing that isn't written here.
+project_id = "pocket-steps"
+
+[auth]
+# People join the leaderboard with just a nickname.
+enable_anonymous_sign_ins = true

@@ -2,6 +2,7 @@
 //   Phone -> this Mac:  one JSON message per line over TLS 1.3, found through Bonjour
 //                       (pairing.mjs decides which phone may connect)
 //   This Mac -> page:   server-sent events, reachable from this Mac only
+//   This Mac -> online: walks for the leaderboard, only after joining it (leaderboard.mjs)
 
 import { spawn } from 'node:child_process';
 import { appendFile, chmod, mkdir, readFile } from 'node:fs/promises';
@@ -10,6 +11,7 @@ import os from 'node:os';
 import path from 'node:path';
 import tls from 'node:tls';
 import { fileURLToPath } from 'node:url';
+import { openLeaderboard, Refusal } from './leaderboard.mjs';
 import { openPairing, pairingLink } from './pairing.mjs';
 import { applyMessage, parseMessage, startWalk } from './walk.mjs';
 
@@ -25,9 +27,11 @@ export async function startServer({
   advertise = true,
   logDir = path.join(here, 'logs'),
   dataDir,
+  leaderboard: leaderboardOptions = {},
   log = console.log,
 } = {}) {
   const pairing = await openPairing({ dir: dataDir });
+  const leaderboard = await openLeaderboard({ dir: dataDir, log, ...leaderboardOptions });
   const macName = os.hostname().replace(/\.local$/, '');
   let phone = null;
   let walk = null;
@@ -41,6 +45,7 @@ export async function startServer({
       walk,
       paired: pairing.isPaired,
       phoneName: pairing.phoneName,
+      hasLeaderboard: true,
       pairingLink:
         code && pairingLink({ name: macName, address, fingerprint: pairing.fingerprint, code }),
     };
@@ -72,7 +77,7 @@ export async function startServer({
     if (m.type === 'ping') {
       // A ping means the phone isn't on a walk, so its "end" message got lost.
       if (walk && !walk.ended) walk = { ...walk, ended: true, endedAt: walk.lastMessageAt };
-      return;
+      return leaderboard.follow(walk);
     }
     // An ending that arrives late, after the next walk has started: only log it.
     if (walk && walk.id !== m.session && m.type === 'end' && m.startedAt < walk.startedAt) return record(m, 0, now);
@@ -84,6 +89,7 @@ export async function startServer({
     const next = applyMessage(walk, m, now);
     if (!next) return;
     walk = next;
+    leaderboard.follow(walk);
     record(m, walk.lastMessageAt - previousAt, now);
     if (walk.ended) {
       log(
@@ -193,10 +199,20 @@ export async function startServer({
     '/ground.js': ['ground.js', 'text/javascript; charset=utf-8'],
     '/digits.js': ['digits.js', 'text/javascript; charset=utf-8'],
     '/grain.svg': ['grain.svg', 'image/svg+xml'],
+    '/board.js': ['board.js', 'text/javascript; charset=utf-8'],
     '/float.js': ['float.js', 'text/javascript; charset=utf-8'],
     '/qr.js': ['qr.js', 'text/javascript; charset=utf-8'],
     '/icon.svg': ['icon.svg', 'image/svg+xml'],
     '/icon-lost.svg': ['icon-lost.svg', 'image/svg+xml'],
+  };
+  // What the page can ask for. Anything else is refused.
+  const actions = {
+    join: ({ nickname }) => leaderboard.join(nickname),
+    global: ({ isOn }) => leaderboard.setGlobal(isOn),
+    'create-group': ({ name }) => leaderboard.createGroup(name),
+    'join-group': ({ invite }) => leaderboard.joinGroup(invite),
+    'leave-group': ({ group }) => leaderboard.leaveGroup(group),
+    delete: () => leaderboard.deleteMe(),
   };
   const pageServer = http.createServer(async (req, res) => {
     // Only answer to this Mac's own names, so other websites can't read your steps.
@@ -210,6 +226,24 @@ export async function startServer({
       else pairing.cancelPairing();
       publish();
       return res.writeHead(204).end();
+    }
+    const [pathname, query] = req.url.split('?');
+    const searchParams = new URLSearchParams(query);
+    if (pathname === '/leaderboard' || pathname.startsWith('/leaderboard/')) {
+      const reply = (status, answer) =>
+        res.writeHead(status, { 'content-type': 'application/json', 'cache-control': 'no-store' }).end(JSON.stringify(answer ?? {}));
+      try {
+        if (req.method === 'GET' && pathname === '/leaderboard') {
+          return reply(200, await leaderboard.read({ group: searchParams.get('group') ?? undefined, period: searchParams.get('period') ?? undefined }));
+        }
+        const action = pathname.slice('/leaderboard/'.length);
+        if (req.method !== 'POST' || !Object.hasOwn(actions, action)) return res.writeHead(404).end();
+        if (req.headers.origin !== `http://${req.headers.host}`) return res.writeHead(403).end();
+        return reply(200, await actions[action](await readJson(req)));
+      } catch (error) {
+        if (!(error instanceof Refusal)) log(`Leaderboard: ${error.message}`);
+        return reply(400, { error: error instanceof Refusal ? error.message : 'Something went wrong. Try again.' });
+      }
     }
     if (req.url === '/events') {
       res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store' });
@@ -260,6 +294,7 @@ export async function startServer({
         new Promise((done) => phoneServer.close(done)),
       ]);
       await writing;
+      await leaderboard.stop();
     },
   };
 }
@@ -271,6 +306,17 @@ const parseJson = (text) => {
     return null;
   }
 };
+
+/** A small JSON message from the page. */
+async function readJson(req) {
+  let text = '';
+  for await (const chunk of req) {
+    text += chunk;
+    if (text.length > MAX_LINE) throw new Refusal('That’s too long.');
+  }
+  const value = parseJson(text);
+  return typeof value === 'object' && value !== null ? value : {};
+}
 
 const seconds = (ms) => `${(ms / 1000).toFixed(1)}s`;
 

@@ -7,6 +7,7 @@ This is a prototype with one question to answer: **do steps keep arriving while 
 - `ios/` is the iPhone app. It counts steps and sends them over Wi-Fi.
 - `mac/` is a small server that receives them and shows the page. It has no dependencies to install.
 - `demo/` is an online version of the page with pretend steps.
+- `supabase/` holds the leaderboard's tables and rules.
 
 ## Set up the iPhone app (once)
 
@@ -55,6 +56,18 @@ The number may still trail your feet by a few seconds, because iOS delivers step
 
 Each walk is saved in `mac/logs/` as a CSV with the time of every message, whether the app was in the background, the gap since the last message and how old the step count was. Git ignores this folder because it holds your step data.
 
+## The leaderboard
+
+Click **Leaderboard** on the page, pick a nickname and you're in. There's no email or password. Everyone is on one global board, and you can also make groups and send friends the invite code. They need Pocket Steps on their own Mac and iPhone.
+
+- **Live** is the walk someone is on now, updated about every 10 seconds. **Today** moves with it.
+- **Yesterday**, **Week** (Monday to Sunday) and **Month** only count days that have finished where that person lives. On a Monday you see last week's result, and on the 1st last month's.
+- Others see your nickname, your step totals and when you're walking, but not your past walks. In **Groups and settings** you can hide from the global board or delete yourself.
+- Nothing is sent before you join. After that, this Mac sends each walk's step count, start and end, and your time zone. A walk that couldn't be sent within a day of ending doesn't count.
+- Your place is tied to this Mac, in `~/Library/Application Support/Pocket Steps/leaderboard.json`. If that file is lost, you start again with a new nickname.
+
+It runs on Supabase. The tables and rules are in `supabase/migrations/`, and `mac/leaderboard.mjs` talks to them. To check the rules against the real database without leaving anything behind, run `supabase db query --remote -f supabase/tests/leaderboard.sql`.
+
 ## Good to know
 
 - The walk runs as a workout to stay awake, but it isn't saved to Health. Your iPhone still records the steps as usual.
@@ -77,7 +90,7 @@ The look is described in [BRAND.md](BRAND.md). Read it before changing the page 
 
 ## Try it without a phone
 
-In `mac`, run `npm run demo` and open http://localhost:4757 for a pretend walk. It doesn't touch your real walks or your paired iPhone. Run the tests with `npm test`.
+In `mac`, run `npm run demo` and open http://localhost:4757 for a pretend walk. It doesn't touch your real walks, your paired iPhone or the real leaderboard. Run the tests with `npm test`.
 
 ## The online demo
 

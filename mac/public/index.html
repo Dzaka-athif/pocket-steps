@@ -49,6 +49,7 @@
     <div id="today-stat"><dt>Today</dt><dd id="today">–</dd></div>
   </dl>
   <div class="actions">
+    <button id="leaderboard" type="button" popovertarget="board" hidden>Leaderboard</button>
     <button id="float" type="button" hidden>Keep on top</button>
     <button id="options" type="button" popovertarget="panel" hidden>Options</button>
   </div>
@@ -62,6 +63,65 @@
   </dl>
   <p>Encrypted, and only from the iPhone you paired.</p>
 </div>
+<section class="panel board" id="board" popover aria-labelledby="board-title">
+  <h2 id="board-title">Leaderboard</h2>
+  <p class="board-problem" id="board-problem" role="alert"></p>
+
+  <form id="join" hidden>
+    <p>See who’s walking right now, and how your steps compare.</p>
+    <label for="nickname">Nickname</label>
+    <div class="field">
+      <input id="nickname" name="nickname" maxlength="24" autocomplete="off" spellcheck="false" required>
+      <button type="submit">Join</button>
+    </div>
+    <p>Everyone can see your nickname, your step totals and when you’re walking. Your walks count from now on, including the one on this page. You can delete yourself at any time.</p>
+  </form>
+
+  <div id="standings" hidden>
+    <div id="which-field" hidden>
+      <label class="unseen" for="which">Board</label>
+      <select id="which"></select>
+    </div>
+    <fieldset class="periods">
+      <legend class="unseen">Period</legend>
+      <label><input type="radio" name="period" value="today" checked><span>Today</span></label>
+      <label><input type="radio" name="period" value="yesterday"><span>Yesterday</span></label>
+      <label><input type="radio" name="period" value="week"><span>Week</span></label>
+      <label><input type="radio" name="period" value="month"><span>Month</span></label>
+    </fieldset>
+    <p id="board-caption"></p>
+    <table id="table">
+      <thead><tr><th class="place" scope="col"><span class="unseen">Place</span></th><th class="name" scope="col">Name</th><th class="now" scope="col">Live</th><th class="steps" scope="col" id="steps-name">Today</th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+    <p id="board-note"></p>
+
+    <div id="own-group" hidden>
+      <p>Invite code</p>
+      <div class="field"><code id="invite"></code><button id="copy" type="button">Copy</button></div>
+      <p>Friends need Pocket Steps on their own Mac and iPhone.</p>
+      <button id="leave" type="button">Leave this group</button>
+    </div>
+
+    <details id="manage">
+      <summary>Groups and settings</summary>
+      <form id="make">
+        <label for="group-name">Make a group</label>
+        <div class="field"><input id="group-name" maxlength="40" placeholder="Group name" autocomplete="off" required><button type="submit">Make</button></div>
+      </form>
+      <form id="enter">
+        <label for="code-given">Join a group</label>
+        <div class="field"><input id="code-given" placeholder="Invite code" autocomplete="off" spellcheck="false" required><button type="submit">Join</button></div>
+      </form>
+      <form id="rename">
+        <label for="rename-to">Your nickname</label>
+        <div class="field"><input id="rename-to" maxlength="24" autocomplete="off" spellcheck="false" required><button type="submit">Save</button></div>
+      </form>
+      <div id="global-field"><label class="check"><input id="global" type="checkbox"> Show me to everyone</label></div>
+      <div><button id="delete" type="button">Delete me from the leaderboard</button></div>
+    </details>
+  </div>
+</section>
 <p class="unseen" id="status" role="status"></p>
 <script type="module" src="/page.js"></script>
 </body>

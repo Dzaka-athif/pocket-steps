@@ -30,7 +30,7 @@ The system font (San Francisco), so there is nothing to license or load.
 
 ## Layout
 
-What the number is and whether it's live, then the count standing on the skyline, then the ground running to the edges. Time, pace and today's total sit at the bottom with "Options". The ground fades out completely before it reaches them. The page always fits the screen without scrolling. The horizon never jumps when the number gets longer. No cards, drawings or extra panels.
+What the number is and whether it's live, then the count standing on the skyline, then the ground running to the edges. Time, pace and today's total sit at the bottom with "Options". The ground fades out completely before it reaches them. The page always fits the screen without scrolling. The horizon never jumps when the number gets longer. No cards or drawings. The leaderboard and Options open as one panel at a time, on request, and never cover the number on a normal window.
 
 - Hills stand in front of the number but only reach the tail of its comma. If they hide it, 5,006 reads as 5.006.
 - Peaks need room to stand up. If they're squeezed under a limit they turn into one flat edge.
@@ -64,6 +64,16 @@ What the number is and whether it's live, then the count standing on the skyline
 - Browsers open it only on a click. Google Meet's opens by itself because Chrome allows that for pages using the camera or microphone, or playing sound. Never fake one of those to get it.
 - Chrome, Edge and Firefox can do it. Safari can't, so the button is hidden there.
 
+## The leaderboard
+
+A plain table in a panel, opened from the bottom of the page. It shows place, name, live steps, and steps for the chosen period.
+
+- Live is its own column on every period, in ember. It's what no other step app has.
+- Only Today moves. The line above the table says which days are counted.
+- Your own row is bold and says "(you)", never just a color.
+- Say who can see what before someone joins, not after.
+- Leaving and deleting ask once more, in the button itself.
+
 ## Weight
 
 No libraries. The landscape is about 11 KB compressed and should take under 2 ms of script a frame. Physics runs in fixed time steps: uneven ones make the ground fly apart. Anything added per frame must not depend on the screen's frame rate.
@@ -78,7 +88,7 @@ No libraries. The landscape is about 11 KB compressed and should take under 2 ms
 
 ## Where it lives
 
-Mac, in `mac/public/`: `page.css` (colors, type, layout, sky), `landscape.js` (the hills, light and touch), `ground.js` (how the ground moves), `digits.js` (the rolling number), `float.js` (the small window), `page.js` (states), `qr.js` (the pairing code), `grain.svg`, `icon.svg` and `icon-lost.svg`.
+Mac, in `mac/public/`: `page.css` (colors, type, layout, sky), `landscape.js` (the hills, light and touch), `ground.js` (how the ground moves), `digits.js` (the rolling number), `float.js` (the small window), `board.js` (the leaderboard), `page.js` (states), `qr.js` (the pairing code), `grain.svg`, `icon.svg` and `icon-lost.svg`.
 
 iPhone, in `ios/PocketSteps/`: `Theme.swift` (colors), `WalkScreen.swift` (layout and states), `Sky.swift` (the light), `Landscape.swift` (the hills and touch), `Ground.swift` (how the ground moves), `LandscapeRenderer.swift` (drawing) and `LandscapeView.swift` (fingers and resting). The numbers in them match the web versions, so change both together.
 

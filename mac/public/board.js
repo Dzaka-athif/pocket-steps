@@ -1,0 +1,216 @@
+// The leaderboard panel. Talks only to this Mac's server, which talks to the database.
+
+const $ = (id) => document.getElementById(id);
+const REFRESH_MS = 10_000; // as often as walks are sent
+const number = new Intl.NumberFormat();
+const day = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'long', timeZone: 'UTC' });
+
+let period = 'today';
+let group = ''; // empty for everyone
+let shown = null; // the last answer
+let shownBoard = null; // which board it was for
+let asked = 0; // so a slow answer never replaces a newer one
+
+const set = (id, text) => {
+  if ($(id).textContent !== text) $(id).textContent = text;
+};
+const isOpen = () => $('board').matches(':popover-open');
+
+/** Asks this Mac's server. Throws a message to show. */
+async function ask(path, body) {
+  const response = await fetch(`/leaderboard${path}`, body && { method: 'POST', body: JSON.stringify(body) }).catch(() => null);
+  if (!response) throw new Error('Pocket Steps has stopped on this Mac.');
+  const answer = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(answer.error ?? 'Something went wrong. Try again.');
+  return answer;
+}
+
+async function refresh() {
+  const turn = ++asked;
+  const board = `${group} ${period}`;
+  try {
+    const answer = await ask(`?${new URLSearchParams({ period, ...(group && { group }) })}`);
+    if (turn !== asked) return;
+    shown = answer;
+    shownBoard = board;
+    set('board-problem', '');
+    render();
+  } catch (error) {
+    if (turn !== asked) return;
+    // Never leave one board's numbers under another one's name.
+    const isSame = shown?.me && board === shownBoard;
+    if (shown?.me && !isSame) {
+      $('table').hidden = true;
+      set('board-caption', '');
+      set('board-note', '');
+    }
+    set('board-problem', isSame ? `${error.message} These steps may be out of date.` : error.message);
+  }
+}
+
+function caption() {
+  const [first, last] = [shown.dates.first, shown.dates.last].map((date) => new Date(date));
+  if (period === 'today') return 'Moves while people walk.';
+  if (period === 'yesterday') return day.format(first);
+  const range = day.formatRange(first, last);
+  // On a Monday, or the 1st, the board still shows the one that just finished.
+  const now = new Date();
+  const isOver = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) > last.getTime();
+  return isOver ? `Last ${period}, ${range}` : `${range}. Each day is added when it ends.`;
+}
+
+function row({ place, nickname, live, steps, isMe }) {
+  const line = document.createElement('tr');
+  if (isMe) line.className = 'me';
+  const cell = (text, className, tag = 'td') => {
+    const it = document.createElement(tag);
+    it.className = className;
+    it.textContent = text;
+    line.append(it);
+    return it;
+  };
+  cell(number.format(place), 'place');
+  const name = cell('', 'name', 'th');
+  name.scope = 'row';
+  const text = document.createElement('span');
+  text.dir = 'auto';
+  text.textContent = nickname;
+  name.append(text);
+  if (isMe) name.append(' (you)');
+  cell(live === null ? '' : number.format(live), 'now');
+  cell(number.format(steps), 'steps');
+  return line;
+}
+
+function render() {
+  const { me } = shown;
+  $('join').hidden = Boolean(me);
+  $('standings').hidden = !me;
+  if (!me) return;
+
+  // Rebuilt only when it changes, or an open menu would close.
+  const choices = [['', 'Everyone'], ...shown.groups.map((g) => [g.id, g.name])];
+  const wanted = JSON.stringify(choices);
+  if ($('which').dataset.choices !== wanted) {
+    $('which').dataset.choices = wanted;
+    $('which').replaceChildren(...choices.map(([value, name]) => new Option(name, value)));
+  }
+  $('which').value = group;
+  $('which-field').hidden = shown.groups.length === 0;
+
+  set('board-caption', caption());
+  set('steps-name', { today: 'Today', yesterday: 'Yesterday', week: 'Week', month: 'Month' }[period]);
+  $('rows').replaceChildren(...shown.rows.map(row));
+  $('table').hidden = shown.rows.length === 0;
+
+  const own = shown.groups.find((g) => g.id === group);
+  let note = '';
+  if (own?.people === 1) note = 'Just you so far. Send a friend the invite code.';
+  else if (!shown.rows.length) note = period === 'today' ? 'Nobody has walked yet today. Start a walk to go first.' : 'No finished days with steps yet.';
+  else if (!own && !shown.me.isGlobal) note = 'You’re not on this board.';
+  else if (shown.walking) note = shown.walking === 1 ? '1 person is walking now.' : `${number.format(shown.walking)} people are walking now.`;
+  set('board-note', note);
+
+  $('own-group').hidden = !own;
+  if (own) set('invite', own.invite);
+  $('global').checked = me.isGlobal;
+  if (document.activeElement !== $('rename-to')) $('rename-to').value = me.nickname;
+}
+
+/** Runs something the person asked for, one at a time, and says if it didn't work. */
+async function act(form, path, body, after = () => {}) {
+  const buttons = form.querySelectorAll('button');
+  for (const button of buttons) button.disabled = true;
+  set('board-problem', '');
+  try {
+    after(await ask(path, body));
+    await refresh();
+    return true;
+  } catch (error) {
+    set('board-problem', error.message);
+    return false;
+  } finally {
+    for (const button of buttons) button.disabled = false;
+  }
+}
+const onSubmit = (id, run) =>
+  $(id).addEventListener('submit', (event) => {
+    event.preventDefault();
+    run(event.currentTarget);
+  });
+/** Where the keyboard goes when the thing it was on is gone. */
+const focusBoard = () => (shown?.me ? document.querySelector('[name=period]:checked') : $('nickname')).focus();
+const open = (answer) => {
+  group = answer.group;
+  $('manage').open = false;
+};
+
+onSubmit('join', async (form) => {
+  if (await act(form, '/join', { nickname: $('nickname').value })) focusBoard();
+});
+onSubmit('rename', (form) => act(form, '/join', { nickname: $('rename-to').value }));
+onSubmit('make', async (form) => {
+  if (await act(form, '/create-group', { name: $('group-name').value }, open)) form.reset();
+});
+onSubmit('enter', async (form) => {
+  if (await act(form, '/join-group', { invite: $('code-given').value }, open)) form.reset();
+});
+$('global').addEventListener('change', async () => {
+  if (!(await act($('global-field'), '/global', { isOn: $('global').checked }))) $('global').checked = shown.me.isGlobal;
+});
+$('which').addEventListener('change', () => {
+  group = $('which').value;
+  refresh();
+});
+for (const choice of document.querySelectorAll('[name=period]')) {
+  choice.addEventListener('change', () => {
+    period = choice.value;
+    refresh();
+  });
+}
+$('copy').addEventListener('click', async () => {
+  const isCopied = await navigator.clipboard.writeText($('invite').textContent).then(() => true, () => false);
+  set('copy', isCopied ? 'Copied' : 'Select it and copy');
+  setTimeout(() => set('copy', 'Copy'), 2000);
+});
+
+/** Things that can't be undone ask once more, in place. */
+function confirmFirst(id, question, run) {
+  const button = $(id);
+  const label = button.textContent;
+  let timer = null;
+  const calm = () => {
+    clearTimeout(timer);
+    timer = null;
+    button.textContent = label;
+  };
+  button.addEventListener('click', () => {
+    if (timer) {
+      calm();
+      return run(button.parentElement);
+    }
+    button.textContent = question;
+    timer = setTimeout(calm, 5000);
+  });
+  button.addEventListener('blur', calm);
+}
+confirmFirst('leave', 'Leave this group? Click again', async (form) => {
+  if (await act(form, '/leave-group', { group }, () => (group = ''))) focusBoard();
+});
+confirmFirst('delete', 'Delete all your steps here for good? Click again', async (form) => {
+  const isDone = await act(form, '/delete', {}, () => {
+    group = '';
+    $('manage').open = false;
+  });
+  if (isDone) focusBoard();
+});
+
+$('board').addEventListener('toggle', () => {
+  if (isOpen()) refresh();
+});
+setInterval(() => {
+  if (isOpen() && !document.hidden) refresh();
+}, REFRESH_MS);
+document.addEventListener('visibilitychange', () => {
+  if (isOpen() && !document.hidden) refresh();
+});

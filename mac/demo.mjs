@@ -1,5 +1,6 @@
 // Shows the page with a pretend walk, without an iPhone. Uses its own ports and a
-// temporary folder, so it never touches your real walks or your paired iPhone.
+// temporary folder, so it never touches your real walks, your paired iPhone or the
+// real leaderboard.
 // Steps arrive in small batches, the way iOS delivers them.
 
 import { randomUUID } from 'node:crypto';
@@ -7,10 +8,13 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { connectPhone, newSecret, readLink } from './phone.mjs';
+import { startPretendDatabase } from './pretend-database.mjs';
 import { startServer } from './server.mjs';
 
 const dir = await mkdtemp(path.join(os.tmpdir(), 'pocket-steps-demo-'));
+const database = await startPretendDatabase();
 const server = await startServer({
+  leaderboard: { project: database.project, sendEvery: 2000 },
   httpPort: 4757, phonePort: 0, advertise: false, logDir: path.join(dir, 'logs'), dataDir: path.join(dir, 'data'),
 });
 const { fingerprint, code } = readLink(server.state().pairingLink);
@@ -41,6 +45,7 @@ process.on('SIGINT', async () => {
   await send('end');
   phone.socket.destroy();
   await server.stop();
+  await database.stop();
   await rm(dir, { recursive: true });
   process.exit(0);
 });
