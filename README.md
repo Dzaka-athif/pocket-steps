@@ -133,4 +133,17 @@ In `mac`, run `npm run demo` and open http://localhost:4757 for a pretend walk. 
 
 `node web/build.mjs` puts the website in `web/dist/`: the page from `mac/public/` with `web/source.js` in place of the Mac's, and the demo in `demo/`. Vercel runs it on every push to `main`, using the settings in `vercel.json`. To see it on this computer, run `node web/serve.mjs` and open http://localhost:4790. The tests are in `web/test/`: run `npm test` in `web`.
 
-To walk without an iPhone, read the address in the code with any QR reader and run `node web/pretend-phone.mjs '<address>'`.
+### Moving to another address
+
+The iPhone app doesn't need a new version for this. It asks https://pocket-steps.vercel.app/app.json where the website is, when it's opened and at most once an hour.
+
+1. Add the new address to the project in Vercel and wait until it opens the website. Keep the old one working too: every version of the app asks it first.
+2. Put the new address in `web/app.json`, without `https://`, and push.
+
+The app only moves once the new address answers with the same `app.json`. Without an answer, it keeps the last address it knew. The code is in `ios/PocketSteps/Site.swift`.
+
+Browsers keep their data for each address separately, so people have to scan the code again on the new one, and join the leaderboard again. The App Store listing has its own links to the privacy and help pages: change them there too.
+
+### Walking without an iPhone
+
+Read the address in the code with any QR reader and run `node web/pretend-phone.mjs '<address>'`.

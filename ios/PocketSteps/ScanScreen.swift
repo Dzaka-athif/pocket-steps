@@ -89,10 +89,10 @@ struct ScanScreen: View {
 
     private var help: String {
         switch camera.sighting {
-        case nil: "Open \(WebLink.site) there to see it."
+        case nil: "Open \(Site.shared.address) there to see it."
         case .pairing: "Connecting…"
         case .newer: "Update Pocket Steps, then scan it again."
-        case .other: "Look for the one at \(WebLink.site)."
+        case .other: "Look for the one at \(Site.shared.address)."
         }
     }
 

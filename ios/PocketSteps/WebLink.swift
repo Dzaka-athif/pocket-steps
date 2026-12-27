@@ -6,11 +6,6 @@ import Foundation
 /// Each message says how things are now, not what changed, so nothing has to be sent again:
 /// the walk in progress, or how the last one ended. All mutable state is only touched on `queue`.
 final class WebLink: @unchecked Sendable {
-    /// Where the page is.
-    static let site = "pocket-steps.vercel.app"
-    static let privacy = URL(string: "https://\(site)/privacy/")!
-    static let help = URL(string: "https://\(site)/support/")!
-
     enum Status: Equatable, Sendable {
         case unpaired
         /// No internet, or still connecting.

@@ -109,6 +109,7 @@ final class WalkTracker: NSObject {
     func opened() {
         web.hurry()
         readHistory()
+        Task { await Site.shared.check() }
     }
 
     // MARK: Pairing

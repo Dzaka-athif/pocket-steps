@@ -66,7 +66,7 @@ struct WalkScreen: View {
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityAddTraits(.isHeader)
                     Text(needsPairing
-                        ? "Open \(WebLink.site) there, then scan the code it shows."
+                        ? "Open \(Site.shared.address) there, then scan the code it shows."
                         : isPretend ? "This device can't count steps. An iPhone can." : "If you lock it first, iOS pauses the app.")
                         .font(.title3)
                         .foregroundStyle(Theme.quiet)
@@ -170,8 +170,8 @@ struct WalkScreen: View {
         HStack(spacing: 16) {
             if !isWalking {
                 Menu {
-                    Link("Help", destination: WebLink.help)
-                    Link("Privacy policy", destination: WebLink.privacy)
+                    Link("Help", destination: Site.shared.help)
+                    Link("Privacy policy", destination: Site.shared.privacy)
                     if let forgetPage { Button("Disconnect the web page", role: .destructive, action: forgetPage) }
                     if let forgetMac { Button("Forget this Mac", role: .destructive, action: forgetMac) }
                 } label: {

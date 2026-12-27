@@ -12,6 +12,8 @@ Everything to paste into App Store Connect, and the order to do it in.
 
 The website has to be live and the database up to date before Apple looks, because the reviewer connects to it.
 
+The app looks up the website's address, so a new domain doesn't need a new version: see **Moving to another address** in the main README.
+
 ## Listing
 
 **Name** (30 characters at most). "Pocket Steps" itself is taken by a game.
