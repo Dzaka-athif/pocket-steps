@@ -48,7 +48,7 @@ export async function openHistory({ dir = defaultDataDir, logDir }) {
   };
 
   return {
-    /** Adds what the phone sent. `workouts` is null when it couldn't read them. */
+    /** Adds what the phone sent. `workouts` is null when it couldn't read them, and sometimes empty. */
     keep({ days, hours = {}, workouts }) {
       const first = dateOf(yearAgo());
       const all = { ...saved.days };
@@ -61,7 +61,7 @@ export async function openHistory({ dir = defaultDataDir, logDir }) {
       saved = {
         days: since(first, all),
         hours: since(first, byHour),
-        workouts: workouts ?? saved.workouts,
+        workouts: workouts?.length ? workouts : saved.workouts,
       };
       return save();
     },

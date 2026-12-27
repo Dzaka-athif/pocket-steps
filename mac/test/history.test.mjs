@@ -43,7 +43,10 @@ test('a locked phone, which knows less, takes nothing away', () =>
     await history.keep({ days: { [ago(1)]: 6000 }, workouts: null });
     assert.deepEqual(await history.read(null), { days: { [ago(1)]: 9000, [ago(200)]: 7000 }, hours: {}, workouts: [run] });
     await history.keep({ days: {}, workouts: [] });
-    assert.deepEqual((await history.read(null)).workouts, [], 'A workout deleted in Health should go');
+    assert.deepEqual((await history.read(null)).workouts, [run], 'Health sometimes answers with nothing');
+    const walk = { kind: 'Walk', start: Date.now() - 2 * DAY, seconds: 600 };
+    await history.keep({ days: {}, workouts: [walk] });
+    assert.deepEqual((await history.read(null)).workouts, [walk], 'A workout deleted in Health should go');
   }));
 
 test('only shares days a leaderboard can show', () =>
