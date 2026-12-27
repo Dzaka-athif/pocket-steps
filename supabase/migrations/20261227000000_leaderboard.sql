@@ -1,17 +1,23 @@
--- Friend groups with a weekly leaderboard.
+-- A leaderboard for everyone, and for groups people make.
 --
 -- What each person can see:
 --   their own walks, in full;
---   for people in their groups: nickname, this week's steps, and whether they're
---   walking now. Never someone's individual walks.
+--   for everyone on a board: nickname, steps this week, steps in total, and, while
+--   they're walking, the steps of that walk. Never past walks, or when they were.
+-- Everyone is on the global board unless they turn it off, so the app has to say
+-- so when they pick a nickname.
 -- Nobody writes to these tables directly. Every change goes through a function
 -- below, which checks it first.
 
 create table public.people (
   id uuid primary key references auth.users on delete cascade,
   nickname text not null check (char_length(nickname) between 1 and 24 and nickname = btrim(nickname)),
+  -- Whether they show up on the global board. Groups are separate.
+  is_global boolean not null default true,
   created_at timestamptz not null default now()
 );
+-- Nobody can pass as someone else on a board.
+create unique index people_nickname on public.people (lower(nickname));
 
 create table public.groups (
   id uuid primary key default gen_random_uuid(),
@@ -42,6 +48,7 @@ create table public.walks (
   check (ended_at >= started_at)
 );
 create index walks_person_started on public.walks (person_id, started_at desc);
+create index walks_started on public.walks (started_at);
 
 alter table public.people enable row level security;
 alter table public.groups enable row level security;
@@ -75,7 +82,15 @@ begin
   end if;
   insert into public.people (id, nickname) values (auth.uid(), btrim(set_nickname.nickname))
   on conflict (id) do update set nickname = excluded.nickname;
+exception when unique_violation then
+  raise exception 'Someone already has that nickname' using errcode = 'P0001';
 end $$;
+
+/* Joins or leaves the global board. */
+create function public.set_global(is_global boolean) returns void
+language sql security definer set search_path = '' as $$
+  update public.people p set is_global = set_global.is_global where p.id = auth.uid()
+$$;
 
 create function public.create_group(name text, time_zone text) returns table (group_id uuid, invite text)
 language plpgsql security definer set search_path = '' as $$
@@ -132,7 +147,7 @@ language sql stable security definer set search_path = '' as $$
   order by m.joined_at
 $$;
 
-/* Sent while walking, about once a minute, and once more at the end. Counts are
+/* Sent while walking, about every 10 seconds, and once more at the end. Counts are
    running totals, so a lost message is corrected by the next one. */
 create function public.save_walk(id uuid, steps integer, started_at timestamptz, ended_at timestamptz default null) returns void
 language plpgsql security definer set search_path = '' as $$
@@ -166,8 +181,23 @@ begin
     where w.person_id = person and w.ended_at is null and w.started_at = excluded.started_at;
 end $$;
 
-create function public.leaderboard(group_id uuid)
-returns table (person_id uuid, nickname text, steps bigint, walking_now boolean, is_me boolean)
+/* One row for each person. `week` restarts on Monday. `live` is the steps of the walk
+   they're on now, or null when they aren't walking. Both boards use this. */
+create function public.board(person_ids uuid[], monday timestamptz)
+returns table (person_id uuid, nickname text, live integer, week bigint, total bigint)
+language sql stable security definer set search_path = '' as $$
+  select p.id, p.nickname,
+    -- A phone that goes quiet for a minute isn't live any more.
+    max(w.steps) filter (where w.ended_at is null and w.updated_at > now() - interval '1 minute'),
+    coalesce(sum(w.steps) filter (where w.started_at >= board.monday), 0)::bigint,
+    coalesce(sum(w.steps), 0)::bigint
+  from public.people p left join public.walks w on w.person_id = p.id
+  where p.id = any (board.person_ids)
+  group by p.id, p.nickname
+$$;
+
+create function public.group_board(group_id uuid)
+returns table (place bigint, nickname text, live integer, week bigint, total bigint, is_me boolean)
 language plpgsql stable security definer set search_path = '' as $$
 declare
   monday timestamptz;
@@ -175,22 +205,49 @@ begin
   -- The same answer whether the group doesn't exist or you're not in it.
   select date_trunc('week', now() at time zone g.time_zone) at time zone g.time_zone into monday
   from public.groups g join public.members m on m.group_id = g.id
-  where g.id = leaderboard.group_id and m.person_id = auth.uid();
+  where g.id = group_board.group_id and m.person_id = auth.uid();
   if monday is null then
     raise exception 'You''re not in this group' using errcode = 'P0001';
   end if;
   return query
-    select p.id, p.nickname, coalesce(sum(w.steps), 0)::bigint,
-      -- Phones report about once a minute.
-      coalesce(bool_or(w.ended_at is null and w.updated_at > now() - interval '3 minutes'), false),
-      p.id = auth.uid()
-    from public.members m
-    join public.people p on p.id = m.person_id
-    left join public.walks w on w.person_id = p.id and w.started_at >= monday
-    where m.group_id = leaderboard.group_id
-    group by p.id, p.nickname
-    order by 3 desc, p.nickname;
+    select rank() over (order by b.week desc), b.nickname, b.live, b.week, b.total, b.person_id = auth.uid()
+    from public.board(array(select m.person_id from public.members m where m.group_id = group_board.group_id), monday) b
+    order by 1, b.nickname;
 end $$;
+
+/* The first 100 who walked this week, and always your own place if you're on it.
+   Its week follows UTC, because the people on it are everywhere. */
+create function public.global_board()
+returns table (place bigint, nickname text, live integer, week bigint, total bigint, is_me boolean)
+language plpgsql stable security definer set search_path = '' as $$
+declare
+  person uuid := public.me();
+  monday timestamptz := date_trunc('week', now() at time zone 'UTC') at time zone 'UTC';
+begin
+  return query
+    with walked as (
+      select w.person_id, sum(w.steps)::bigint as steps
+      from public.walks w join public.people p on p.id = w.person_id
+      where w.started_at >= monday and p.is_global
+      group by w.person_id
+    ), placed as (
+      select walked.person_id, rank() over (order by walked.steps desc) as place,
+        row_number() over (order by walked.steps desc, walked.person_id) as line
+      from walked
+    ), shown as (
+      select placed.* from placed where placed.line <= 100 or placed.person_id = person
+    )
+    select shown.place, b.nickname, b.live, b.week, b.total, b.person_id = person
+    from shown join public.board(array(select shown.person_id from shown), monday) b on b.person_id = shown.person_id
+    order by shown.place, b.nickname;
+end $$;
+
+/* How many people are walking right now, to show even when you know nobody. */
+create function public.walking_now() returns bigint
+language sql stable security definer set search_path = '' as $$
+  select count(distinct w.person_id) from public.walks w
+  where w.ended_at is null and w.updated_at > now() - interval '1 minute' and w.started_at > now() - interval '12 hours'
+$$;
 
 /* Removes everything about you, for good. Apple requires this inside the app. */
 create function public.delete_me() returns void
@@ -213,6 +270,7 @@ create trigger clear_empty_group after delete on public.members
 -- Functions can be called by anyone unless that's taken away.
 revoke execute on all functions in schema public from public, anon, authenticated;
 grant execute on function
-  public.set_nickname(text), public.create_group(text, text), public.join_group(text), public.leave_group(uuid),
-  public.my_groups(), public.save_walk(uuid, integer, timestamptz, timestamptz), public.leaderboard(uuid), public.delete_me()
+  public.set_nickname(text), public.set_global(boolean), public.create_group(text, text), public.join_group(text), public.leave_group(uuid),
+  public.my_groups(), public.save_walk(uuid, integer, timestamptz, timestamptz), 
+  public.group_board(uuid), public.global_board(), public.walking_now(), public.delete_me()
 to authenticated;

@@ -35,6 +35,7 @@ begin
   select group_id, invite into club, code from public.create_group('Club', 'Australia/Sydney');
 
   perform pg_temp.act_as(ben);
+  perform pg_temp.fails($q$select public.set_nickname('ANN')$q$, 'already has');
   perform public.set_nickname('Ben');
   perform pg_temp.fails($q$select public.join_group('wrong')$q$, 'invite');
   perform public.join_group(code);
@@ -46,12 +47,17 @@ begin
   perform pg_temp.fails(format('select public.save_walk(gen_random_uuid(), 10, %L)', began), 'already on a walk');
   perform pg_temp.fails($q$select public.save_walk(gen_random_uuid(), 10, now() + interval '1 day')$q$, 'times');
 
-  -- Ann sees Ben's total, but not his walk.
+  -- Ann sees Ben's steps on both boards, but not the walk itself.
   perform pg_temp.act_as(ann);
-  select * into board from public.leaderboard(club) limit 1;
-  if began >= date_trunc('week', now() at time zone 'Australia/Sydney') at time zone 'Australia/Sydney' then
-    assert board.nickname = 'Ben' and board.steps = 1000 and board.walking_now and not board.is_me, 'leaderboard: ' || board::text;
+  select * into board from public.group_board(club) where nickname = 'Ben';
+  assert board.place = 1 and board.live = 1000 and board.total = 1000 and not board.is_me, 'group board: ' || board::text;
+  assert (select count(*) from public.group_board(club)) = 2, 'Someone is missing from the group';
+  -- Skipped in the first minutes of a week, when Ben's walk began in the one before.
+  if began >= date_trunc('week', now() at time zone 'UTC') at time zone 'UTC' then
+    select * into board from public.global_board() where nickname = 'Ben';
+    assert board.live = 1000 and board.week = 1000 and not board.is_me, 'global board: ' || coalesce(board::text, 'missing');
   end if;
+  assert public.walking_now() >= 1, 'Nobody is walking';
   assert (select count(*) from public.walks) = 0, 'Ann can read a walk that isn''t hers';
   assert (select count(*) from public.people) = 1, 'Ann can read people directly';
   -- Sending Ben's walk as Ann changes nothing.
@@ -60,7 +66,9 @@ begin
   -- Eve isn't in the group.
   perform pg_temp.act_as(eve);
   perform public.set_nickname('Eve');
-  perform pg_temp.fails(format('select * from public.leaderboard(%L)', club), 'not in this group');
+  perform pg_temp.fails(format('select * from public.group_board(%L)', club), 'not in this group');
+  -- The part both boards share would show anyone to anyone.
+  perform pg_temp.fails(format('select * from public.board(array[%L]::uuid[], now())', ben), 'permission denied');
   perform pg_temp.fails('select * from public.groups', 'permission denied');
   perform pg_temp.fails('select * from public.members', 'permission denied');
   perform pg_temp.fails($q$insert into public.walks (id, person_id, steps, started_at) values (gen_random_uuid(), auth.uid(), 99999, now())$q$, 'permission denied');
@@ -68,9 +76,13 @@ begin
 
   perform pg_temp.act_as(ben);
   assert (select steps from public.walks) = 1000, 'Ben''s walk changed';
+  perform public.set_global(false);
+  assert not exists (select 1 from public.global_board() where nickname = 'Ben'), 'Ben left the global board but is still on it';
+  assert exists (select 1 from public.group_board(club) where nickname = 'Ben'), 'Leaving the global board took Ben out of his group';
   perform public.save_walk(walk, 1010, began, now());
   perform public.save_walk(walk, 1500, began); -- it has ended, so this is ignored
   assert (select steps from public.walks) = 1010, 'An ended walk changed';
+  assert (select live from public.group_board(club) where nickname = 'Ben') is null, 'Ben finished but still shows as walking';
   perform public.delete_me();
 end $$;
 
