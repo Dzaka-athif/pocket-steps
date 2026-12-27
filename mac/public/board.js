@@ -122,7 +122,7 @@ function render() {
   set('place-of', !mine ? 'Not placed yet' : shown.rows.length === 1 ? 'The only one here so far' : `Your place, with ${number.format(mine.steps)} steps`);
   onGrow(mine?.steps ?? 0);
   let note = '';
-  if (own?.people === 1) note = 'Just you so far. Send a friend the invite code.';
+  if (own?.people === 1) note = 'Just you so far. Send a friend an invite.';
   else if (!shown.rows.length) note = period === 'today' ? 'Nobody has walked yet today. Start a walk to go first.' : 'No finished days with steps yet.';
   else if (!own && !shown.me.isGlobal) note = 'You’re not on this board.';
   else if (['week', 'month'].includes(period) && shown.rows.length) note = 'Each day is added when it ends.';
@@ -131,6 +131,7 @@ function render() {
 
   $('own-group').hidden = !own;
   $('invite-friends').hidden = shown.groups.length > 0;
+  $('copy-invite').hidden = !own;
   if (own) {
     set('invite', own.invite);
     set('own-name', own.name);
@@ -171,7 +172,10 @@ onSubmit('join', async (form) => {
 });
 onSubmit('rename', (form) => act(form, '/join', { nickname: $('rename-to').value }));
 onSubmit('make', async (form) => {
-  if (await act(form, '/create-group', { name: $('group-name').value }, open)) form.reset();
+  if (!(await act(form, '/create-group', { name: $('group-name').value }, open))) return;
+  form.reset();
+  $('board').hidePopover();
+  $('copy-invite').focus();
 });
 onSubmit('enter', async (form) => {
   if (!(await act(form, '/join-group', { invite: $('code-given').value }, open))) return;
@@ -191,11 +195,18 @@ for (const choice of document.querySelectorAll('[name=period]')) {
     refresh();
   });
 }
-$('copy').addEventListener('click', async () => {
-  const isCopied = await navigator.clipboard.writeText($('invite').textContent).then(() => true, () => false);
-  set('copy', isCopied ? 'Copied' : 'Select it and copy');
-  setTimeout(() => set('copy', 'Copy'), 2000);
-});
+// A code alone means nothing to someone who has never seen the app.
+const invitation = ({ name, invite }) =>
+  `Walk with me in “${name}” on Pocket Steps. Get it from https://github.com/Dzaka-athif/pocket-steps, then open Leaderboard, Groups and settings, and join with this code: ${invite}`;
+for (const id of ['copy', 'copy-invite']) {
+  const label = $(id).textContent;
+  $(id).addEventListener('click', async () => {
+    const own = shown.groups.find((g) => g.id === group);
+    const isCopied = await navigator.clipboard.writeText(invitation(own)).then(() => true, () => false);
+    set(id, isCopied ? 'Copied. Paste it to a friend' : `The code is ${own.invite}`);
+    setTimeout(() => set(id, label), isCopied ? 3000 : 20_000);
+  });
+}
 
 /** Things that can't be undone ask once more, in place. */
 function confirmFirst(id, question, run) {

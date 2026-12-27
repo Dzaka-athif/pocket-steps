@@ -53,7 +53,8 @@ header, .unit, .state, .waiting, .problem, footer { position: relative; z-index:
 header, .unit, .state, footer, .problem { pointer-events: none; }
 footer button { pointer-events: auto; }
 
-main { flex: 1; display: flex; flex-direction: column; padding-top: clamp(0.5rem, 5svh, 4rem); }
+/* Every view starts at the same height, so changing it moves nothing but the ground. */
+main { flex: 1; display: flex; flex-direction: column; padding-top: clamp(0.25rem, 2.5svh, 1.75rem); }
 
 h1 { font-weight: 700; text-wrap: balance; }
 
@@ -88,8 +89,9 @@ h1 { font-weight: 700; text-wrap: balance; }
 .count .gone { position: absolute; inset: 0 0.2em; }
 .stale .count { color: #7f89b3; }
 .walk { --caption: clamp(1.125rem, 1rem + 0.7vw, 1.625rem); }
-.unit { display: block; font-size: var(--caption); font-weight: 600; line-height: 1.3; letter-spacing: -0.01em; }
-.walk { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 0.75rem; }
+.unit { display: block; font-size: var(--caption); font-weight: 600; line-height: max(1.3em, 2.75rem); letter-spacing: -0.01em; }
+.walk { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 0.75rem; animation: show 400ms ease; }
+@keyframes show { from { opacity: 0; } }
 .walk h1 { display: contents; }
 .unit { order: 1; }
 .state { order: 2; min-height: 1.3em; color: var(--quiet); font-size: var(--caption); line-height: 1.3; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }
@@ -113,7 +115,7 @@ strong { font-weight: 600; }
 .space { flex: 1 1 0px; min-height: 9rem; }
 .waiting:has(.code:not([hidden])) ~ .space { min-height: 2rem; }
 
-footer { display: flex; flex-wrap: wrap; align-items: end; align-items: last baseline; justify-content: space-between; gap: 1rem 2.5rem; min-height: 3.5rem; }
+footer { display: flex; flex-wrap: wrap; align-items: end; align-items: last baseline; justify-content: space-between; gap: 1rem 2.5rem; min-height: 3.875rem; }
 dl { display: flex; flex-wrap: wrap; gap: 0.75rem 2.5rem; }
 dt { color: var(--quiet); font-size: 0.875rem; }
 dd { font-variant-numeric: tabular-nums; }
@@ -135,10 +137,12 @@ footer button { font-size: 0.875rem; }
   overflow: auto;
   border: 1px solid #2a3357;
   border-radius: 0.75rem;
-  background: #0c1126;
+  background: #131b3a;
+  box-shadow: 0 1.5rem 4rem rgb(2 4 12 / 0.75);
   color: var(--quiet);
   font-size: 0.875rem;
 }
+.panel:popover-open { animation: arrive 260ms cubic-bezier(0.16, 1, 0.3, 1); }
 .panel button { display: block; width: 100%; color: var(--blue); font-size: 1rem; }
 .panel dl { display: grid; gap: 0.375rem; margin-block: 0.5rem 0.75rem; padding-top: 0.75rem; border-top: 1px solid #2a3357; }
 .panel dl div { display: flex; justify-content: space-between; gap: 1rem; }
@@ -147,18 +151,19 @@ footer button { font-size: 0.875rem; }
 /* The menu. Away from the walk, it also carries the count. */
 header { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem 1.5rem; min-height: 2rem; }
 nav { display: flex; gap: 0 1.75rem; margin-block: -0.375rem; margin-inline-end: -0.25rem; pointer-events: auto; }
-nav a { display: flex; align-items: center; gap: 0.5rem; min-height: 2.75rem; padding-inline: 0.25rem; color: var(--quiet); text-decoration: none; white-space: nowrap; }
-nav [aria-current] { color: var(--ink); font-weight: 600; }
-nav span { font-weight: 600; font-variant-numeric: tabular-nums; }
+/* One weight, so nothing shifts when another view is current. */
+nav a { display: flex; align-items: center; gap: 0.5rem; min-height: 2.75rem; padding-inline: 0.25rem; color: var(--quiet); font-weight: 600; text-decoration: none; white-space: nowrap; transition: color 150ms; }
+nav [aria-current] { color: var(--ink); }
+nav span { font-variant-numeric: tabular-nums; }
 nav .live { color: var(--ember); }
 
 /* History and the leaderboard: something to read, standing on the same horizon. */
-.view { position: relative; z-index: 3; flex: 1; display: grid; grid-template: auto auto minmax(0, 1fr) / minmax(0, 1fr); min-height: 0; pointer-events: none; animation: arrive 400ms cubic-bezier(0.16, 1, 0.3, 1); }
+.view { position: relative; z-index: 3; flex: 1; display: grid; grid-template: auto auto auto minmax(0, 1fr) / minmax(0, 1fr); min-height: 0; pointer-events: none; animation: arrive 400ms cubic-bezier(0.16, 1, 0.3, 1); }
 .view :is(fieldset, button, input, select, a, .bars, .sheet, form) { pointer-events: auto; }
 @keyframes arrive { from { opacity: 0; transform: translateY(0.75rem); } }
 /* These always fit the window. Lists scroll by themselves. */
 body:not([data-view=walk]):not(.float) { height: 100svh; }
-body:not([data-view=walk]) main { min-height: 0; padding-top: clamp(0.25rem, 2.5svh, 1.75rem); }
+body:not([data-view=walk]) main { min-height: 0; }
 body:not([data-view=walk]) .space { flex: none; height: 17svh; min-height: 0; }
 body:not([data-view=walk]) .sky { opacity: 0.82; }
 .view-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.25rem 1.5rem; }
@@ -175,9 +180,8 @@ fieldset :focus-visible + span { outline: 2px solid var(--blue); outline-offset:
 
 /* Which stretch of time. One track, with a thumb that slides. */
 .choices { position: relative; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; min-width: 0; margin: 0; padding: 0.1875rem; border: 0; border-radius: 0.75rem; background: rgb(143 166 255 / 0.13); }
-.choices label { min-height: 2.25rem; padding-inline: clamp(0.25rem, 1.2vw, 1rem); font-size: 0.9375rem; text-align: center; white-space: nowrap; }
+.choices label { min-height: 2.25rem; padding-inline: clamp(0.25rem, 1.2vw, 1rem); font-size: 0.9375rem; font-weight: 500; text-align: center; white-space: nowrap; }
 .choices span { position: relative; z-index: 1; transition: color 150ms; }
-.choices :checked + span { font-weight: 600; }
 .choices :focus-visible + span { outline-offset: 0.375rem; }
 .choices label:first-of-type::before { content: ''; position: absolute; inset: 0; border-radius: 0.5625rem; background: #3b4b8f; transition: transform 320ms cubic-bezier(0.16, 1, 0.3, 1); }
 .choices:has(label:nth-of-type(2) :checked) label:first-of-type::before { transform: translateX(100%); }
@@ -197,15 +201,18 @@ fieldset :focus-visible + span { outline: 2px solid var(--blue); outline-offset:
 .about p:first-child { font-weight: 600; }
 .when { color: var(--quiet); }
 .pager { display: flex; gap: 0.5rem; margin-inline-start: auto; padding-bottom: 0.25rem; }
+/* The way out of a bar you went into. */
+#back { min-height: 2.75rem; margin: 0 -0.5rem 0.25rem auto; padding: 0 1.125rem; border-radius: 99rem; background: rgb(143 166 255 / 0.13); color: var(--ink); font-size: 0.9375rem; font-weight: 500; white-space: nowrap; transition: background-color 150ms; }
+#back:not([hidden]) + .pager { margin-inline-start: 0; }
 .pager button { display: grid; place-items: center; width: 2.75rem; height: 2.75rem; padding: 0; border-radius: 50%; background: rgb(143 166 255 / 0.13); color: var(--ink); transition: background-color 150ms, opacity 150ms; }
 .pager svg { width: 1.25rem; fill: none; stroke: currentcolor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .pager button:disabled { opacity: 0.35; cursor: default; }
 
 /* The bars stand on the horizon. Below them is only a row of names, then the ground. */
-.chart { --names: 1.875rem; position: relative; min-height: 6rem; margin-top: clamp(0.75rem, 3svh, 2rem); padding-inline-end: 3.75rem; }
+.chart { --names: 1.875rem; container-type: size; position: relative; min-height: 6rem; margin-top: clamp(0.75rem, 3svh, 2rem); padding-inline-end: 3.75rem; }
 .lines { position: absolute; inset: 0 0 var(--names); border-bottom: 1px solid rgb(169 178 214 / 0.55); }
 .lines span { position: absolute; inset-inline: 0; bottom: calc(var(--share) * 100%); border-bottom: 1px solid rgb(169 178 214 / 0.16); color: var(--quiet); font-size: 0.8125rem; line-height: 1.5; text-align: end; font-variant-numeric: tabular-nums; }
-.bars { position: relative; display: flex; height: 100%; container-type: size; }
+.bars { position: relative; display: flex; height: 100%; }
 .bars .column { position: relative; flex: 1; min-width: 0; padding: 0 0 var(--names); border-radius: 0; color: inherit; font: inherit; cursor: default; }
 .bars button.column { cursor: pointer; }
 .column i { position: absolute; inset: auto 0 var(--names); width: min(66%, 5rem); height: max(3px, calc(var(--share) * (100% - var(--names)))); margin-inline: auto; border-radius: min(0.5rem, 2vw) min(0.5rem, 2vw) 0 0; background: linear-gradient(#dfe6ff, #9db0ff 22%, #5570f2 58%, #2f47c8) 0 100% / 100% calc(100cqh - var(--names)); transform-origin: 50% 100%; transition: opacity 150ms, filter 150ms; }
@@ -214,7 +221,9 @@ fieldset :focus-visible + span { outline: 2px solid var(--blue); outline-offset:
 .column i::after { content: ''; position: absolute; inset: 100% 0 auto; height: calc(var(--names) + 1.5rem); background: linear-gradient(rgb(120 146 255 / 0.4), transparent); }
 .column b { position: absolute; bottom: 0; left: 50%; z-index: 1; color: var(--ink); font-size: 0.8125rem; font-weight: 400; line-height: var(--names); white-space: nowrap; transform: translateX(-50%); }
 .growing i { animation: grow 620ms cubic-bezier(0.16, 1, 0.3, 1) backwards; animation-delay: calc(var(--order) * 220ms); }
-@keyframes grow { from { transform: scaleY(0); } }
+@keyframes grow { from { transform: scaleY(var(--from, 0)); } }
+/* Only the top number, when there's no room for a column of them. */
+@container (max-height: 8rem) { .lines span:not(:last-child) { color: transparent; } }
 .reading .column i { opacity: 0.42; }
 .reading .picked i { opacity: 1; filter: brightness(1.25); }
 .reading .picked b { font-weight: 700; }
@@ -222,10 +231,16 @@ fieldset :focus-visible + span { outline: 2px solid var(--blue); outline-offset:
 .bars .column:focus-visible i { outline: 2px solid var(--ink); outline-offset: 3px; }
 #chart-empty { position: absolute; inset: 0 3.75rem var(--names) 0; display: grid; place-items: center; color: var(--quiet); font-size: 1.125rem; text-align: center; text-wrap: balance; }
 
+.stats button { padding: 0; color: var(--ink); font: inherit; letter-spacing: inherit; white-space: nowrap; }
+.stats button small { color: var(--blue); }
 .stats small { margin-inline-start: 0.5rem; color: var(--quiet); font-size: 0.875rem; font-weight: 400; letter-spacing: 0; }
 
 /* Lists sit on something solid, because words over the hills can't be read. */
-.sheet { min-height: 0; padding: 0.25rem 1.25rem; overflow: auto; overscroll-behavior: contain; border: 1px solid #2a3357; border-radius: 0.875rem; background: #0c1126; scrollbar-color: #3c4875 transparent; }
+.sheet { position: relative; z-index: 1; min-height: 0; --under: 0.25rem; padding: 0.25rem 1.25rem var(--under); overflow: auto; overscroll-behavior: contain; border: 1px solid #2a3357; border-radius: 0.875rem; background: #0c1126; scrollbar-color: #3c4875 transparent; }
+/* A list that goes on fades at the bottom until you reach its end. */
+.sheet::after { content: ''; position: sticky; bottom: calc(-1 * var(--under)); display: block; height: 3.5rem; margin: -3.5rem -1.25rem 0; background: linear-gradient(transparent, #0c1126 90%); opacity: 0; pointer-events: none; animation: goes-on 1ms linear both; animation-timeline: scroll(nearest); }
+@keyframes goes-on { from, 90% { opacity: 1; } to { opacity: 0; } }
+#no-workouts:not(:empty) { padding-block: 1rem; color: var(--quiet); text-align: center; }
 .sheet ul { padding: 0; list-style: none; }
 .sheet li { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding-block: 0.625rem; }
 .sheet li + li { border-top: 1px solid #1c2445; }
@@ -234,10 +249,9 @@ fieldset :focus-visible + span { outline: 2px solid var(--blue); outline-offset:
 .sheet .length { flex: none; font-weight: 600; font-variant-numeric: tabular-nums; }
 .with-list { grid-template-columns: minmax(0, 1fr) clamp(17rem, 27vw, 24rem); column-gap: 2rem; }
 .with-list > * { grid-column: 1; }
-.with-list .view-top, .with-list .view-problem { grid-column: 1 / -1; }
+.with-list :is(.view-top, .view-problem, .headline) { grid-column: 1 / -1; }
 /* Runs down over the ground, which leaves the bars their full width of it. */
-.with-list .sheet { grid-column: 2; grid-row: 3 / span 2; align-self: start; max-height: calc(100% + 11svh); margin-top: clamp(0.75rem, 2.5svh, 1.5rem); }
-.view { grid-template-rows: auto auto auto minmax(0, 1fr); }
+.with-list .sheet { grid-column: 2; grid-row: 4; align-self: start; max-height: calc(100% + 11svh); margin-top: clamp(0.75rem, 3svh, 2rem); }
 
 .welcome { grid-row: 2 / -1; align-self: center; max-width: 44rem; }
 .nothing > :not(.welcome, .unseen) { display: none; }
@@ -248,7 +262,7 @@ fieldset :focus-visible + span { outline: 2px solid var(--blue); outline-offset:
 #standings { grid-row: 3 / -1; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr) minmax(0, 1.25fr); gap: 0 3rem; min-height: 0; }
 #standings .headline { flex-direction: column-reverse; align-items: flex-start; align-self: end; gap: 0; margin-bottom: 0.5svh; }
 #place { font-size: clamp(5rem, min(17vw, 34svh), 19rem); line-height: 0.95; margin-bottom: -0.09em; }
-#standing-list { align-self: start; max-height: calc(100% + 12svh); margin-top: clamp(0.75rem, 3svh, 2rem); padding-bottom: 0.75rem; }
+#standing-list { align-self: start; max-height: calc(100% + 12svh); margin-top: clamp(0.75rem, 3svh, 2rem); --under: 0.75rem; }
 .sheet table { width: 100%; border-collapse: collapse; font-size: 1.0625rem; font-variant-numeric: tabular-nums; }
 .sheet th, .sheet td { position: relative; padding: 0.75rem 0 0.75rem 1rem; font-weight: 400; text-align: end; vertical-align: baseline; white-space: nowrap; }
 .sheet thead th { padding-block: 0.625rem 0.375rem; color: var(--quiet); font-size: 0.875rem; }
@@ -261,8 +275,8 @@ fieldset :focus-visible + span { outline: 2px solid var(--blue); outline-offset:
 .sheet .me { background-image: linear-gradient(var(--blue), var(--blue)); }
 #board-note { color: var(--quiet); }
 #board-note:not(:empty) { margin-top: 0.875rem; }
-#invite-friends { min-height: 2.75rem; color: var(--blue); }
-.view select { min-height: 2.75rem; max-width: 18rem; margin-inline-start: -0.25rem; padding: 0 0.25rem; border: 0; border-radius: 0.5rem; background: none; color: var(--ink); font: inherit; letter-spacing: inherit; cursor: pointer; }
+#invite-friends, #copy-invite { min-height: 2.75rem; color: var(--blue); }
+.view select { min-height: 2.75rem; max-width: 18rem; margin-inline-start: -0.5rem; padding: 0 0.25rem; border: 0; border-radius: 0.5rem; background: none; color: var(--ink); font: inherit; letter-spacing: inherit; cursor: pointer; }
 .view option { background: #0c1126; font-size: 1rem; }
 
 /* Forms, here and in the panel. */
@@ -283,6 +297,8 @@ button.main { flex: none; min-height: 3.25rem; padding: 0 1.75rem; border-radius
 .board form + div { margin-top: 0.75rem; }
 .board label, .board strong { color: var(--ink); }
 .board button { width: fit-content; min-height: 2.75rem; }
+.board form .field button { flex: none; min-width: 2.75rem; }
+.board form p { margin-top: -0.375rem; }
 .board code { flex: 1; min-width: 0; color: var(--ink); font-size: 0.875rem; overflow-wrap: anywhere; user-select: all; -webkit-user-select: all; }
 .board .check { display: flex; align-items: center; gap: 0.5rem; min-height: 2.75rem; }
 .board .check input { width: 1.125rem; height: 1.125rem; margin: 0; accent-color: var(--blue); }
@@ -290,7 +306,7 @@ button.main { flex: none; min-height: 3.25rem; padding: 0 1.75rem; border-radius
 @media (hover: hover) and (pointer: fine) {
   button:hover, nav a:hover, fieldset label:hover { color: var(--ink); }
   button.main:hover { background: #fff; color: var(--night); }
-  .pager button:enabled:hover { background: rgb(143 166 255 / 0.26); }
+  .pager button:enabled:hover, #back:hover { background: rgb(143 166 255 / 0.26); }
   .land, #land { cursor: grab; }
 }
 :focus-visible { outline: 2px solid var(--blue); outline-offset: 3px; border-radius: 0.25rem; }
@@ -309,8 +325,8 @@ button.main { flex: none; min-height: 3.25rem; padding: 0 1.75rem; border-radius
 /* One column: the list goes under the chart, and the page scrolls. */
 @media (max-width: 56rem) {
   .with-list { grid-template: auto auto auto minmax(7rem, 1fr) minmax(0, 1.1fr) / minmax(0, 1fr); }
-  .with-list .sheet { grid-column: 1; grid-row: 5; max-height: calc(100% - 0.75rem); margin: 0.75rem 0 0; padding-block: 0; }
-  body[data-view=history]:has(.with-list #workout-rows > li) .space { height: 5svh; }
+  .with-list .sheet { grid-column: 1; grid-row: 5; max-height: calc(100% - 0.75rem); margin: 0.75rem 0 0; padding-top: 0; --under: 0rem; }
+  body[data-view=history]:has(.with-list) .space { height: 5svh; }
   #standings { grid-template: auto minmax(0, 1fr) / minmax(0, 1fr); }
   #standings .headline { flex-flow: row; align-items: flex-end; align-self: start; gap: 1.25rem; margin-bottom: 0; }
   #place { margin: 0; font-size: clamp(4rem, min(17vw, 14svh), 8rem); }
@@ -322,16 +338,22 @@ button.main { flex: none; min-height: 3.25rem; padding: 0 1.75rem; border-radius
   nav { flex: 1; justify-content: space-between; margin-inline: -0.25rem; gap: 0 0.5rem; }
   .view-top .choices { width: 100%; }
   .choices label { padding-inline: 0; font-size: 0.8125rem; }
+  #back-to { display: none; }
+  /* Months become letters, and the first name starts at the edge. */
+  .column b[data-short] { font-size: 0; }
+  .column b[data-short]::before { content: attr(data-short); font-size: 0.8125rem; }
+  :is([data-range=day], [data-range=month], [data-range=half]) .column:first-child b { left: 0; transform: none; }
   .chart { padding-inline-end: 3rem; }
   #chart-empty { right: 3rem; }
-  .about { font-size: 1rem; }
+  .about { flex: 1; min-width: 0; font-size: 1rem; }
   .headline { flex-wrap: wrap; }
   .headline .figure:not(#place) { width: 100%; }
   .stats small { display: block; margin: 0; }
 }
+@media (max-width: 22rem) { .choices label { font-size: 0.75rem; } }
 /* No room for figures as well as a list. */
 @media (max-width: 40rem) and (max-height: 46rem) {
-  .headline .figure:not(#place) { width: auto; font-size: 2.75rem; }
+  .headline .figure:not(#place) { font-size: 2.75rem; }
   .about { padding: 0; font-size: 0.875rem; }
   body:has(.with-list) #history-stats { display: none; }
   .with-list { grid-template-rows: auto auto auto minmax(5rem, 1fr) minmax(0, 1.3fr); }
@@ -348,10 +370,12 @@ button.main { flex: none; min-height: 3.25rem; padding: 0 1.75rem; border-radius
   /* Only the menu stays, beside the words that say what the number is. */
   header p { display: none; }
   header { justify-content: flex-end; min-height: 0; height: 0; align-items: flex-start; }
-  main, body:not([data-view=walk]) main { padding-top: 0; }
+  main { padding-top: 0; }
   body:not([data-view=walk]) header { height: auto; margin-bottom: 0.25rem; }
   .chart { --names: 1.5rem; }
-  .lines span:not(:last-child) { color: transparent; }
+  .column i::after { height: var(--names); }
+  .with-list .headline { grid-column: 1; }
+  .with-list .sheet { grid-row: 3 / span 2; }
   .walk { --caption: 1.125rem; }
   .problem { bottom: 4.5rem; padding: 0.5rem 0.75rem; font-size: 1rem; }
   .space { min-height: 3rem; }
@@ -374,10 +398,17 @@ button.main { flex: none; min-height: 3.25rem; padding: 0 1.75rem; border-radius
 .float.empty .space { flex-grow: 1; margin-top: 1rem; }
 
 @media (forced-colors: active) {
-  .problem { border: 1px solid; }
+  .problem, .pager button, #back { border: 1px solid; }
+  .column i { background: CanvasText; forced-color-adjust: none; }
+  .reading .picked i { background: Highlight; }
+  fieldset :checked + span { background: Highlight; color: HighlightText; forced-color-adjust: none; }
+  .choices label:first-of-type::before { display: none; }
+  nav [aria-current] { text-decoration: underline; }
+  .figure { color: CanvasText; forced-color-adjust: none; }
+  .sheet tbody tr { background-image: none; }
 }
 @media (prefers-reduced-motion: reduce) {
   .count, .sky, .choices label:first-of-type::before { transition: none; }
-  .view { animation: none; }
+  .view, .walk, .panel:popover-open, .growing i { animation: none; }
   #still { display: none; }
 }

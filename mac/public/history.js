@@ -12,10 +12,14 @@ const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 let history = null;
 let metric = 'steps';
 let range = 'month';
-let day = dateOf(Date.now()); // any day in the period on screen
+let day = null; // any day in the period on screen, or null to stay with today
 let period = null;
 let picked = null; // the bar being read
 let drawn = ''; // what the bars were drawn from
+let tops = null; // how tall they were, so the next ones can grow from there
+let trail = null; // the name of the period this one was opened from
+let still = null; // where the pointer was when a bar was opened
+let isQuiet = false; // the page is moving the focus, not a person
 let onGrow = () => {};
 
 const set = (id, text) => {
@@ -27,6 +31,7 @@ const make = (tag, className, text = '') => Object.assign(document.createElement
 function writeFigure(text) {
   if ($('figure').dataset.text === text) return;
   $('figure').dataset.text = text;
+  $('figure').classList.toggle('one', text.startsWith('1'));
   $('figure').replaceChildren(...text.split(/([a-z]+)/).filter(Boolean).map((part) => (/[a-z]/.test(part) ? make('small', '', part.trim()) : make('span', '', part.trim()))));
 }
 
@@ -39,6 +44,7 @@ function headline() {
   for (const [i, column] of [...$('bars').children].entries()) column.classList.toggle('picked', i === picked);
 }
 function pick(index) {
+  if (index === picked) return;
   picked = index;
   headline();
 }
@@ -46,11 +52,30 @@ function pick(index) {
 function go(next) {
   if (next.metric) metric = next.metric;
   if (next.range) range = next.range;
-  if (next.day) day = next.day;
-  const today = dateOf(Date.now());
-  if (day > today) day = today;
+  if (next.day) day = next.day < dateOf(Date.now()) ? next.day : null;
   picked = null;
   render(true);
+  window.history.replaceState(here(), '');
+}
+/** What the browser remembers, so Back returns to the same period. */
+const here = () => ({ metric, range, day, trail });
+/** Goes into a bar or a day. Back, Escape and the button come out again. */
+function open(next) {
+  window.history.replaceState(here(), '');
+  trail = period.title;
+  window.history.pushState(null, '');
+  go(next);
+}
+function restore() {
+  const past = window.history.state;
+  if (past?.range) ({ metric, range, day, trail } = past);
+  else trail = null;
+}
+
+/** New things come in gently. */
+function arrive(...elements) {
+  if (reduced.matches) return;
+  for (const it of elements) it.animate([{ opacity: 0, transform: 'translateY(0.5rem)' }, { opacity: 1, transform: 'none' }], { duration: 320, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' });
 }
 
 function column(bar, highest, order) {
@@ -64,7 +89,25 @@ function column(bar, highest, order) {
   fill.style.setProperty('--share', (bar.value ?? 0) / highest);
   fill.style.setProperty('--order', order);
   fill.hidden = bar.value === null;
-  it.append(fill, make('b', '', bar.tick));
+  const tick = make('b', '', bar.tick);
+  if (bar.short) tick.dataset.short = bar.short;
+  it.append(fill, tick);
+  return it;
+}
+
+/** A figure at the bottom. The ones that belong to a day open it. */
+function stat({ name, value, detail, day: date }) {
+  const it = make('div', '');
+  const figure = make('dd', '');
+  const inside = date ? make('button', '') : figure;
+  if (date) {
+    inside.type = 'button';
+    inside.addEventListener('click', () => open({ range: 'day', day: date }));
+    figure.append(inside);
+  }
+  inside.append(value);
+  if (detail) inside.append(make('small', '', detail));
+  it.append(make('dt', '', name), figure);
   return it;
 }
 
@@ -79,24 +122,32 @@ function row({ kind, day: date, at, steps, length }) {
 function render(isNew = false) {
   if (!history || viewNow() !== 'history') return;
   const today = dateOf(Date.now());
-  period = periodOf(history, { metric, range, day, today });
+  const shownDay = day ?? today;
+  period = periodOf(history, { metric, range, day: shownDay, today });
   const isEmpty = !Object.keys(history.days).length && !history.workouts.length;
   $('history-view').classList.remove('unread');
   $('history-view').classList.toggle('nothing', isEmpty);
-  $('history-view').classList.toggle('with-list', metric === 'workouts' && period.rows.length > 0);
+  $('history-view').classList.toggle('with-list', metric === 'workouts' && !isEmpty);
   $('history-view').dataset.range = range;
   document.querySelector(`[name=metric][value=${metric}]`).checked = true;
   document.querySelector(`[name=range][value=${range}]`).checked = true;
-  $('history-stats').replaceChildren(...(isEmpty ? [] : period.stats).map(([name, value, detail]) => {
-    const it = make('div', '');
-    const figure = make('dd', '', value);
-    if (detail) figure.append(make('small', '', detail));
-    it.append(make('dt', '', name), figure);
-    return it;
-  }));
+  const stats = isEmpty ? [] : period.stats;
+  if ($('history-stats').dataset.shown !== JSON.stringify(stats)) {
+    const wasOn = $('history-stats').contains(document.activeElement);
+    $('history-stats').dataset.shown = JSON.stringify(stats);
+    $('history-stats').replaceChildren(...stats.map(stat));
+    if (wasOn) $('history-stats').querySelector('button')?.focus();
+  }
   $('welcome').hidden = !isEmpty;
-  $('earlier').disabled = !period.canGoBack;
-  $('later').disabled = !period.canGoOn;
+  $('back').hidden = !trail || isEmpty;
+  if (trail) {
+    set('back-to', ` to ${trail}`);
+  }
+  // The keyboard mustn't be left on a button that has just turned off.
+  const pagers = [[$('earlier'), period.canGoBack, $('later')], [$('later'), period.canGoOn, $('earlier')]];
+  const focusedPager = pagers.find(([button]) => button === document.activeElement);
+  for (const [button, isOn] of pagers) button.disabled = !isOn;
+  if (focusedPager && !focusedPager[1]) focusedPager[2].focus();
 
   // Rebuilt only when something changed, or a bar would vanish under the pointer.
   const looks = JSON.stringify([metric, period.span, period.bars, period.rows, period.lines, period.empty]);
@@ -105,24 +156,33 @@ function render(isNew = false) {
     const focused = [...$('bars').children].indexOf(document.activeElement);
     const highest = period.lines.at(-1).at;
     $('bars').replaceChildren(...period.bars.map((bar, i) => column(bar, highest, i / period.bars.length)));
+    // From Steps to Workouts it's the same days, so each bar moves from where it was.
+    const shares = period.bars.map((bar) => (bar.value ?? 0) / highest);
+    const isSame = tops?.key === `${range} ${period.span.first}`;
+    if (isSame) for (const [i, it] of [...$('bars').children].entries()) it.firstChild.style.setProperty('--from', shares[i] ? tops.shares[i] / shares[i] : 0);
+    tops = { key: `${range} ${period.span.first}`, shares };
     $('bars').classList.toggle('growing', isNew && !reduced.matches);
     if (picked !== null && picked >= period.bars.length) picked = null;
     const start = period.bars.findLastIndex((bar) => bar.value !== null);
     if (start >= 0) $('bars').children[start].tabIndex = 0;
-    if (focused >= 0) $('bars').children[Math.min(focused, period.bars.length - 1)].focus();
+    if (focused >= 0 && !isNew) $('bars').children[Math.min(focused, period.bars.length - 1)].focus();
     $('lines').replaceChildren(...(period.empty ? [] : period.lines).map(({ at, name }) => {
       const line = make('span', '', name);
       line.style.setProperty('--share', at / highest);
       return line;
     }));
     $('workout-rows').replaceChildren(...period.rows.map(row));
-    if (isNew) $('workout-list').scrollTop = 0;
+    if (isNew) {
+      $('workout-list').scrollTop = 0;
+      arrive($('figure'), $('history-stats'), $('workout-rows'));
+    }
   }
-  set('chart-empty', isEmpty ? '' : period.empty);
-  $('workout-list').hidden = metric !== 'workouts' || isEmpty || !period.rows.length;
+  set('chart-empty', isEmpty || metric === 'workouts' ? '' : period.empty);
+  set('no-workouts', metric === 'workouts' ? period.empty : '');
+  $('workout-list').hidden = metric !== 'workouts' || isEmpty;
   headline();
   // The hills and the sunrise grow with the steps being looked at.
-  onGrow(isEmpty ? 0 : periodOf(history, { metric: 'steps', range, day, today }).value ?? 0);
+  onGrow(isEmpty ? 0 : periodOf(history, { metric: 'steps', range, day: shownDay, today }).value ?? 0);
 }
 
 async function refresh() {
@@ -139,7 +199,9 @@ export function startHistory(grow) {
   onView((view) => {
     picked = null;
     drawn = '';
+    tops = null;
     if (view !== 'history') return;
+    restore();
     render(true);
     refresh();
   });
@@ -152,33 +214,53 @@ document.addEventListener('visibilitychange', () => {
 });
 
 for (const choice of document.querySelectorAll('[name=metric]')) choice.addEventListener('change', () => go({ metric: choice.value }));
+addEventListener('popstate', () => {
+  if (location.hash !== '#history' || viewNow() !== 'history') return;
+  restore();
+  picked = null;
+  render(true);
+});
+$('back').addEventListener('click', () => window.history.back());
+document.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape' && viewNow() === 'history' && trail && !document.querySelector(':popover-open')) window.history.back();
+});
 for (const choice of document.querySelectorAll('[name=range]')) {
   choice.addEventListener('change', () => {
     // From July, "Week" should open a week in July.
-    const { last } = spanOf(range, day);
+    const { last } = spanOf(range, day ?? dateOf(Date.now()));
+    trail = null;
     go({ range: choice.value, day: last });
   });
 }
-$('earlier').addEventListener('click', () => go({ day: step(range, day, -1) }));
-$('later').addEventListener('click', () => go({ day: step(range, day, 1) }));
+$('earlier').addEventListener('click', () => go({ day: step(range, day ?? dateOf(Date.now()), -1) }));
+$('later').addEventListener('click', () => go({ day: step(range, day ?? dateOf(Date.now()), 1) }));
 
 const columnOf = (target) => [...$('bars').children].indexOf(target.closest?.('.column'));
-$('bars').addEventListener('pointerover', (event) => {
+function read(event) {
+  // After opening a bar, another one is under the pointer. Nobody asked for that one yet.
+  if (still && Math.hypot(event.clientX - still.x, event.clientY - still.y) < 8) return;
+  still = null;
   const index = columnOf(event.target);
-  if (index >= 0 && period?.bars[index].value !== null) pick(index);
+  if (index >= 0 && period?.bars[index]?.value !== null) pick(index);
   else pick(null);
-});
+}
+$('bars').addEventListener('pointerover', read);
+$('bars').addEventListener('pointermove', read);
 $('bars').addEventListener('pointerleave', () => pick(null));
 $('bars').addEventListener('focusin', (event) => {
-  if (event.target.matches(':focus-visible')) pick(columnOf(event.target));
+  if (!isQuiet && event.target.matches(':focus-visible')) pick(columnOf(event.target));
 });
 $('bars').addEventListener('focusout', () => pick(null));
 $('bars').addEventListener('click', (event) => {
   const bar = period?.bars[columnOf(event.target)];
   if (!bar?.into || bar.value === null) return;
   const hadKeyboard = event.detail === 0;
-  go({ range: bar.into, day: bar.last });
-  if (hadKeyboard) $('bars').querySelector('[tabindex="0"]')?.focus();
+  still = hadKeyboard ? null : { x: event.clientX, y: event.clientY };
+  open({ range: bar.into, day: bar.last });
+  if (!hadKeyboard) return;
+  isQuiet = true;
+  $('bars').querySelector('[tabindex="0"]')?.focus();
+  isQuiet = false;
 });
 $('bars').addEventListener('keydown', (event) => {
   const by = { ArrowLeft: -1, ArrowRight: 1 }[event.key];

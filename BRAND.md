@@ -32,7 +32,7 @@ The system font (San Francisco), so there is nothing to license or load.
 
 What the number is and whether it's live, then the count standing on the skyline, then the ground running to the edges. Time, pace and today's total sit at the bottom with "Options". The ground fades out completely before it reaches them. The page always fits the screen without scrolling. The horizon never jumps when the number gets longer. Options and other settings open as one panel at a time, on request.
 
-Walk, History and Leaderboard are three views of the same landscape, chosen at the top. Each has one big figure and one horizon. When you leave Walk, the live count moves up beside its name, in ember, so it's never out of view. Changing view lets the ground sink and rise again.
+Walk, History and Leaderboard are three views of the same landscape, chosen at the top. Each has one big figure and one horizon. When you leave Walk, the live count moves up beside its name, in ember, so it's never out of view. Changing view glides the horizon to its new place while the hills sink and rise again. The title, footer and menu never move.
 
 - Hills stand in front of the number but only reach the tail of its comma. If they hide it, 5,006 reads as 5.006.
 - Peaks need room to stand up. If they're squeezed under a limit they turn into one flat edge.
@@ -83,12 +83,13 @@ Your place is the big figure, standing on the horizon. Beside it, a table: place
 Day, week, month, 6 months and year, for Steps or Workouts. The bars stand on the horizon and light the ground at their feet.
 
 - The big figure is the period's. While you point at a bar, or slide a finger over it, it's that bar's.
-- Click a bar to go into it: a month from the year, a week from 6 months, a day from a week or month. Arrows go to the period before and after.
+- Click a bar to go into it: a month from the year, a week from 6 months, a day from a week or month. Arrows go to the period before and after. "Back", Escape and the browser's Back return to exactly where you were.
+- After opening a bar, show what was opened. Wait until the pointer moves before reading another bar.
 - The hills and the sunrise grow with the average you're looking at, so a strong month looks like one.
 - The bars are one blue, brighter the taller they are. Ember stays reserved for "Live".
-- One headline and two or three figures. No trends, scores or advice.
+- One headline and at most three figures: total, best day, busiest hour. The best day opens. No trends, scores or advice.
 - Every bar can be read in words, by keyboard and by screen readers.
-- Averages leave out today, because it isn't over.
+- Averages leave out today, because it isn't over, and say so.
 - Words never sit straight on the hills. Lists get a panel.
 - Say that it stays on the iPhone and this Mac.
 

@@ -11,6 +11,8 @@ const STRIDE = 0.42; // ground covered by one step
 const LIVELY_MS = 10_000; // bright and springy when a walk starts, then calmer
 const NUDGE = 3; // smaller moves are a shaking desk, not a person
 const TAP_MS = 250;
+const GLIDE_S = 0.7; // the horizon's way to where another view needs it
+const SINK = 0.3; // the part of it in which the hills go flat
 const MOUNTAINS_AT = 6000; // steps by which the hills are most of the way up
 
 const clamp = (value, low, high) => Math.min(Math.max(value, low), high);
@@ -264,11 +266,12 @@ export function createLandscape(canvas, { space, number, footer, onArrive }) {
   let last = null;
   let frame = null;
   let pointer = null;
-  let isMoved = false; // the page has switched views
-  let before = null; // where the ground was
+  let glide = null; // { from, to, at } while the horizon moves to where another view needs it
   let finger = null; // { x, y, z, touchedAt, moved } while holding the ground
 
-  const amplitude = () => (0.9 + (1.55 + 0.31 * (wide - 1.8)) * grown) * rise * (2 - rise);
+  const amplitude = () => (0.9 + (1.55 + 0.31 * (wide - 1.8)) * grown) * rise * (2 - rise) * sunk();
+  // On the way to another view the hills sink, and come up again at the new horizon.
+  const sunk = () => (!glide?.isFar ? 1 : glide.at < SINK ? 1 - smooth(glide.at / SINK) : smooth((glide.at - SINK) / (1 - SINK)));
   // Hills sink a little as they reach you, or one would block the view.
   const nearby = (z) => 0.4 + 0.6 * smooth(clamp((z - NEAR) / 6, 0, 1));
   const warmth = () => clamp((grown - 0.2) * 1.3, 0, 1);
@@ -385,10 +388,18 @@ export function createLandscape(canvas, { space, number, footer, onArrive }) {
     const isMoving = target > 0 && !isStill;
     bright = ease(bright, isMoving ? (now < livelyUntil ? 1 : 0.66) : 0.3, isMoving && now < livelyUntil ? 3 : 0.8);
     rise = ease(rise, 1, 2.2);
-    if (grown !== growTo) {
-      grown = ease(grown, growTo, 1.6);
-      aim();
+    const isGrowing = grown !== growTo;
+    if (isGrowing) grown = ease(grown, growTo, 1.6);
+    if (glide) {
+      const was = glide.at;
+      glide.at = Math.min(1, was + seconds / GLIDE_S);
+      // Laid out for its new place while it's flat, when nobody can see the hills change.
+      if (glide.isFar && was < SINK && glide.at >= SINK) lay(glide.to);
+      const done = 1 - (1 - glide.at) ** 3;
+      put(Object.fromEntries(Object.keys(glide.to).map((key) => [key, glide.from[key] + (glide.to[key] - glide.from[key]) * done])));
+      if (glide.at === 1) glide = null;
     }
+    if (isGrowing || glide) aim();
     lost = ease(lost, isLost ? 1 : 0, 6);
 
     if (!isStill && speed > 0) {
@@ -432,7 +443,7 @@ export function createLandscape(canvas, { space, number, footer, onArrive }) {
       hold = { col: columnAt(finger.x, finger.z), row, radius: 0.5 + finger.z * 0.055, lift: clamp(wanted, -2.2, 3.2) };
     }
     ground.advance(seconds, hold);
-    return speed === target && rise === 1 && grown === growTo && lost === (isLost ? 1 : 0) && bright === (isMoving ? 0.66 : 0.3) && (!isMoving || target === 0);
+    return speed === target && !glide && rise === 1 && grown === growTo && lost === (isLost ? 1 : 0) && bright === (isMoving ? 0.66 : 0.3) && (!isMoving || target === 0);
   }
 
   function tick(now) {
@@ -460,6 +471,11 @@ export function createLandscape(canvas, { space, number, footer, onArrive }) {
     speed = target;
     rise = 1;
     grown = growTo;
+    if (glide) {
+      put(glide.to);
+      lay(glide.to);
+      glide = null;
+    }
     aim();
     lost = isLost ? 1 : 0;
     bright = target > 0 ? 0.8 : 0.3;
@@ -543,50 +559,72 @@ export function createLandscape(canvas, { space, number, footer, onArrive }) {
 
   // --- Size
 
+  /** Puts the ground somewhere: its horizon, and where it fades out. */
+  function put(spot) {
+    ({ feet, ceiling, drop, fadeFrom, fadeTo } = spot);
+    aim();
+  }
+  /** Makes enough ground to fill the page from there. */
+  function lay(spot) {
+    const now = { feet, ceiling, drop, fadeFrom, fadeTo };
+    put(spot);
+    const widest = ((width + 60) * (NEAR + ROWS * ROW_GAP)) / scale;
+    put(now);
+    wide = clamp(widest / 11, 1.8, 6.5);
+    const wanted = Math.max(0.16, widest / 190);
+    const cols = Math.ceil((widest * 1.12) / wanted) + 6;
+    if (ground && cols === ground.cols && Math.abs(wanted - colGap) <= 0.0001) return;
+    colGap = wanted;
+    finger = null;
+    ground = createGround(ROWS, cols, ROW_GAP, colGap);
+    base = new Float32Array(ROWS * cols);
+    for (let r = 0; r < ROWS; r++) fillRow(r);
+  }
   function resize() {
+    const sharp = Math.min(view.devicePixelRatio || 1, 2);
+    const isSameSize = ground && ratio === sharp && width === root.clientWidth && height === view.innerHeight;
     width = root.clientWidth;
     height = view.innerHeight;
     if (!width || !height) return;
     // Beyond double, nobody can see the difference but the phone still pays for it.
-    ratio = Math.min(view.devicePixelRatio || 1, 2);
+    ratio = sharp;
+    const size = number.offsetParent === null ? 0 : parseFloat(view.getComputedStyle(number).fontSize);
+    const top = space.getBoundingClientRect().top;
+    const end = footer.getBoundingClientRect().top + 8;
+    const spot = {
+      feet: top,
+      ceiling: top - size * 0.04, // any higher and 5,006 loses its comma's tail and reads 5.006
+      drop: clamp((height - top) * 0.14, 8, 78),
+      fadeTo: end,
+      fadeFrom: Math.min(end - 90, top + (height - top) * 0.55),
+    };
+    // Another view needs the ground somewhere else. When the page itself changes size,
+    // or has only just opened, the ground goes straight there.
+    if (isSameSize && rise > 0.3 && !reduced.matches) {
+      const there = glide?.to ?? { feet, ceiling, drop, fadeFrom, fadeTo };
+      if (Object.keys(spot).every((key) => Math.abs(spot[key] - there[key]) < 0.5)) return;
+      const isFar = Math.abs(spot.feet - feet) > 14;
+      if (!isFar) lay(spot);
+      glide = { from: { feet, ceiling, drop, fadeFrom, fadeTo }, to: spot, at: 0, isFar };
+      return change();
+    }
+    glide = null;
     canvas.width = Math.round(width * ratio);
     canvas.height = Math.round(height * ratio);
-    feet = space.getBoundingClientRect().top;
-    const size = number.offsetParent === null ? 0 : parseFloat(view.getComputedStyle(number).fontSize);
-    // Another view needs the ground somewhere else, so it comes up again from flat.
-    if (before !== null && before !== `${size > 0} ${Math.round(feet)}` && isMoved) {
-      rise = reduced.matches ? 1 : 0;
-      isMoved = false;
-      if (!reduced.matches) canvas.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 700, easing: 'ease-out' });
-    }
-    before = `${size > 0} ${Math.round(feet)}`;
-    ceiling = feet - size * 0.04; // any higher and 5,006 loses its comma's tail and reads 5.006
-    drop = clamp((height - feet) * 0.14, 8, 78);
-    fadeTo = footer.getBoundingClientRect().top + 8;
-    fadeFrom = Math.min(fadeTo - 90, feet + (height - feet) * 0.55);
-    aim();
-    const farthest = NEAR + ROWS * ROW_GAP;
-    const widest = ((width + 60) * farthest) / scale;
-    wide = clamp(widest / 11, 1.8, 6.5);
-    const wanted = Math.max(0.16, widest / 190);
-    const cols = Math.ceil((widest * 1.12) / wanted) + 6;
+    put(spot);
     // About every four pixels, which is as fine as the curves need.
     const across = Math.round(clamp(width / 4, 120, 380));
     if (painter && painter.across !== across) {
       painter.setUp(across);
       heights = new Float32Array(ROWS * across);
     }
-    if (!ground || cols !== ground.cols || Math.abs(wanted - colGap) > 0.0001) {
-      colGap = wanted;
-      ground = createGround(ROWS, cols, ROW_GAP, colGap);
-      base = new Float32Array(ROWS * cols);
-      for (let r = 0; r < ROWS; r++) fillRow(r);
-    }
+    lay(spot);
     draw();
     change();
   }
   const watcher = new view.ResizeObserver(resize);
   watcher.observe(space);
+  watcher.observe(footer);
   watcher.observe(root);
   view.addEventListener('resize', resize);
   reduced.addEventListener('change', change);
@@ -628,10 +666,7 @@ export function createLandscape(canvas, { space, number, footer, onArrive }) {
       change();
     },
     /** The page shows something else, so the ground may be somewhere else. */
-    move() {
-      isMoved = true;
-      resize();
-    },
+    move: resize,
     /** Lets go of the graphics memory, for when its window closes. */
     close() {
       if (frame !== null) view.cancelAnimationFrame(frame);

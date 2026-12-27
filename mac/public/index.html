@@ -68,6 +68,7 @@
         <p id="figure-unit"></p>
         <p class="when"><span id="figure-when" aria-live="polite"></span></p>
       </div>
+      <button id="back" type="button" hidden>Back<span id="back-to"></span></button>
       <div class="pager">
         <button id="earlier" type="button" aria-label="Earlier"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M12.5 4 6.5 10l6 6"/></svg></button>
         <button id="later" type="button" aria-label="Later"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m7.5 4 6 6-6 6"/></svg></button>
@@ -80,6 +81,7 @@
     </div>
     <div class="sheet" id="workout-list" tabindex="0" role="region" aria-label="Workouts" hidden>
       <ul id="workout-rows"></ul>
+      <p id="no-workouts"></p>
     </div>
     <div class="welcome" id="welcome" hidden>
       <h2>Your past year belongs here</h2>
@@ -127,6 +129,7 @@
           <tbody id="rows"></tbody>
         </table>
         <p id="board-note"></p>
+        <button id="copy-invite" type="button" hidden>Copy an invite</button>
         <button id="invite-friends" type="button" popovertarget="board">Walk with friends</button>
       </div>
     </div>
@@ -162,12 +165,13 @@
   <p class="view-problem" id="groups-problem" role="alert"></p>
   <div id="own-group" hidden>
     <p>Invite code for <strong id="own-name"></strong></p>
-    <div class="field"><code id="invite"></code><button id="copy" type="button">Copy</button></div>
+    <div class="field"><code id="invite"></code><button id="copy" type="button">Copy invite</button></div>
     <p>Friends need Pocket Steps on their own Mac and iPhone.</p>
     <button id="leave" type="button">Leave this group</button>
   </div>
   <form id="make">
     <label for="group-name">Make a group</label>
+    <p>You’ll get an invite to send your friends.</p>
     <div class="field"><input id="group-name" maxlength="40" placeholder="Group name" autocomplete="off" required><button type="submit">Make</button></div>
   </form>
   <form id="enter">

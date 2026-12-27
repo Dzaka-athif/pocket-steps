@@ -12,14 +12,22 @@ const PEOPLE = [
   ['Jo', null, 420, 1200, 3300, 12000],
 ];
 const PERIODS = ['today', 'yesterday', 'week', 'month'];
-// The first and last day of each. The week and month aren't over yet.
-const DAYS_AGO = { today: [0, 0], yesterday: [1, 1], week: [3, -3], month: [20, -8] };
 
 /** The date here, like "2026-12-27". */
 export const dateHere = (daysAgo = 0) => {
   const date = new Date();
   date.setDate(date.getDate() - daysAgo);
   return new Intl.DateTimeFormat('en-CA').format(date);
+};
+
+/** The first and last day of each: Monday to Sunday, and the 1st to the last. */
+const datesOf = (period) => {
+  const now = new Date();
+  const monday = (now.getDay() + 6) % 7;
+  const lastDate = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+  return {
+    today: [0, 0], yesterday: [1, 1], week: [monday, monday - 6], month: [now.getDate() - 1, now.getDate() - lastDate],
+  }[period].map(dateHere);
 };
 
 export async function startPretendDatabase({ people = PEOPLE } = {}) {
@@ -38,7 +46,7 @@ export async function startPretendDatabase({ people = PEOPLE } = {}) {
   };
   const rows = (period, others) => {
     const mine = Object.fromEntries(PERIODS.map((p) => {
-      const first = dateHere(DAYS_AGO[p][0]);
+      const [first] = datesOf(p);
       const last = dateHere(p === 'today' ? 0 : 1); // only finished days count in the others
       return [p, [...days].reduce((sum, [day, steps]) => sum + (day >= first && day <= last ? steps : 0), 0)];
     }));
@@ -71,7 +79,7 @@ export async function startPretendDatabase({ people = PEOPLE } = {}) {
     },
     leave_group: ({ group_id }) => void groups.splice(groups.findIndex((g) => g.group_id === group_id), 1),
     board_dates: ({ period }) => {
-      const [first, last] = DAYS_AGO[period].map(dateHere);
+      const [first, last] = datesOf(period);
       return [{ first_day: first, last_day: last }];
     },
     global_board: ({ period }) => rows(period, people).filter((row) => me.is_global || !row.is_me),

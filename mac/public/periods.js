@@ -64,7 +64,7 @@ function dayName(day, today) {
 function spanName(range, { first, last }, today) {
   if (range === 'day') return dayName(first, today);
   if (range === 'month') return words({ month: 'long', year: 'numeric' }).format(time(first));
-  const options = range === 'week' ? { day: 'numeric', month: 'long' } : { month: 'short', year: 'numeric' };
+  const options = range === 'week' ? { day: 'numeric', month: 'long' } : range === 'half' ? { day: 'numeric', month: 'short', year: 'numeric' } : { month: 'short', year: 'numeric' };
   return words(options).formatRange(time(first), time(last));
 }
 
@@ -82,7 +82,7 @@ function parts(range, { first, last }) {
     }
   } else if (range === 'year') {
     for (let day = first; day <= last; day = monthStart(day, 1)) {
-      list.push({ first: day, last: monthEnd(day), into: 'month', name: words({ month: 'long', year: 'numeric' }).format(time(day)), tick: words({ month: 'short' }).format(time(day)) });
+      list.push({ first: day, last: monthEnd(day), into: 'month', name: words({ month: 'long', year: 'numeric' }).format(time(day)), tick: words({ month: 'short' }).format(time(day)), short: words({ month: 'narrow' }).format(time(day)) });
     }
   } else {
     for (let day = first; day <= last; day = plus(day, 1)) {
@@ -134,14 +134,21 @@ function stepsIn(history, { range, span, today, within }) {
   });
   const total = sum(days.map(([, steps]) => steps));
   const best = days.reduce((top, it) => (it[1] > top[1] ? it : top), ['', 0]);
-  const busiest = bars.reduce((top, bar) => ((bar.value ?? 0) > (top?.value ?? 0) ? bar : top), null);
   const value = range === 'day' ? total : averageOf(days, today);
-  const stats = range === 'day'
-    ? busiest ? [['Busiest hour', number.format(busiest.value), busiest.name]] : []
-    : days.length ? [['Total', number.format(total), ''], ['Best day', number.format(best[1]), words({ weekday: 'short', day: 'numeric', month: 'short' }).format(time(best[0]))]] : [];
+  // Each hour of the clock, over all these days together.
+  const byHour = Array.from({ length: 24 }, (_, hour) => sum(days.map(([day]) => history.hours[day]?.[hour] ?? 0)));
+  const most = Math.max(...byHour);
+  const stats = [];
+  if (days.length && range !== 'day') {
+    stats.push({ name: 'Total', value: number.format(total) });
+    stats.push({ name: 'Best day', value: number.format(best[1]), detail: words({ weekday: 'short', day: 'numeric', month: 'short' }).format(time(best[0])), day: best[0] });
+  }
+  if (most > 0) stats.push({ name: 'Busiest hour', value: hourName(byHour.indexOf(most)), detail: range === 'day' ? say(most) : '' });
+  // Said out loud, or the average and the total wouldn't add up.
+  const leavesOutToday = days.length > 1 && days.some(([day]) => day === today);
   return {
     bars, stats,
-    value, figure: number.format(value ?? 0), unit: range === 'day' ? 'steps' : 'steps a day',
+    value, figure: number.format(value ?? 0), unit: range === 'day' ? 'steps' : leavesOutToday ? 'steps a day, up to yesterday' : 'steps a day',
     lines: linesFor(Math.max(...bars.map((bar) => bar.value ?? 0)), STEP_SIZES).map((at) => ({ at, name: number.format(at) })),
     empty: !days.length ? 'No steps' : range === 'day' && !hours ? 'No hours for this day yet. They arrive when you open Pocket Steps on your iPhone.' : '',
     rows: [],
@@ -157,8 +164,10 @@ function workoutsIn(history, { range, span, today, within }) {
   });
   const total = timeOf(list);
   const longest = list.reduce((top, w) => (w.seconds > (top?.seconds ?? 0) ? w : top), null);
-  const stats = !list.length ? [] : [['Workouts', number.format(list.length), ''], ['Longest', lengthOf(longest.seconds), longest.kind]];
-  if (list.length && range !== 'day') stats.push(['Days with a workout', number.format(new Set(list.map((w) => w.day)).size), '']);
+  const stats = !list.length ? [] : [
+    { name: 'Workouts', value: number.format(list.length) },
+    { name: 'Longest', value: lengthOf(longest.seconds), detail: longest.kind, day: range === 'day' ? undefined : longest.day },
+  ];
   return {
     bars, stats,
     value: total, figure: lengthOf(total), unit: 'of workouts',

@@ -30,7 +30,8 @@ struct Period {
         var tick = ""
     }
     struct Line: Equatable { var at: Int, name: String }
-    struct Stat: Equatable { var name: String, value: String, detail = "" }
+    /// The ones that belong to a day can open it.
+    struct Stat: Equatable { var name: String, value: String, detail = "", day: Day? = nil }
     struct Row: Equatable { var kind: String, when: String, length: String }
 
     var first: Day, last: Day
@@ -76,18 +77,20 @@ struct Period {
         canGoOn = last < today
         title = switch length {
         case .day: first.name(today: today)
-        case .week: Day.words(first, last, .dateTime.day().month(.wide))
+        case .week: Day.words(first, last, "dMMMM")
         case .month: first.words(.dateTime.month(.wide).year())
-        case .half, .year: Day.words(first, last, .dateTime.month(.abbreviated).year())
+        case .half: Day.words(first, last, "dMMMy")
+        case .year: Day.words(first, last, "MMMy")
         }
         bars = Self.parts(length, first, last)
         switch metric {
-        case .steps: addSteps(days.filter { $0.0 >= first && $0.0 <= last }, hours: history.hours[first.key], length, today)
+        case .steps: addSteps(days.filter { $0.0 >= first && $0.0 <= last }, history.hours, length, today)
         case .workouts: addWorkouts(workouts.filter { $0.day >= first && $0.day <= last }, length, today)
         }
     }
 
-    private mutating func addSteps(_ days: [(Day, Int)], hours: [Int]?, _ length: Length, _ today: Day) {
+    private mutating func addSteps(_ days: [(Day, Int)], _ allHours: [String: [Int]], _ length: Length, _ today: Day) {
+        let hours = allHours[first.key]
         let isAverage = length == .half || length == .year
         var from = first
         for i in bars.indices {
@@ -103,14 +106,18 @@ struct Period {
         let total = days.reduce(0) { $0 + $1.1 }
         value = length == .day ? total : Self.average(days, today)
         figure = (value ?? 0).formatted()
-        unit = length == .day ? "steps" : "steps a day"
+        // Said out loud, or the average and the total wouldn't add up.
+        let leavesOutToday = days.count > 1 && days.contains { $0.0 == today }
+        unit = length == .day ? "steps" : leavesOutToday ? "steps a day, up to yesterday" : "steps a day"
         lines = Self.lines(upTo: bars.compactMap(\.value).max() ?? 0, in: Self.stepSizes).map { Line(at: $0, name: $0.formatted()) }
-        if length == .day {
-            if let busiest = bars.filter({ $0.value != nil }).max(by: { ($0.value!, $1.hour!) < ($1.value!, $0.hour!) }) {
-                stats = [Stat(name: "Busiest hour", value: busiest.figure, detail: busiest.name)]
-            }
-        } else if let best = days.max(by: { ($0.1, $1.0) < ($1.1, $0.0) }) {
-            stats = [Stat(name: "Total", value: total.formatted()), Stat(name: "Best day", value: best.1.formatted(), detail: best.0.words(Day.short))]
+        if length != .day, let best = days.max(by: { ($0.1, $1.0) < ($1.1, $0.0) }) {
+            stats = [Stat(name: "Total", value: total.formatted()), Stat(name: "Best day", value: best.1.formatted(), detail: best.0.words(Day.short), day: best.0)]
+        }
+        // Each hour of the clock, over all these days together.
+        var byHour = Array(repeating: 0, count: 24)
+        for (day, _) in days { for (hour, steps) in (allHours[day.key] ?? []).enumerated() where hour < 24 { byHour[hour] += steps } }
+        if let most = byHour.max(), most > 0, let hour = byHour.firstIndex(of: most) {
+            stats.append(Stat(name: "Busiest hour", value: Day.hour(hour), detail: length == .day ? "\(most.formatted()) steps" : ""))
         }
         if days.isEmpty {
             empty = "No steps"
@@ -143,7 +150,7 @@ struct Period {
             empty = "No workouts"
             return
         }
-        stats = [Stat(name: "Workouts", value: list.count.formatted()), Stat(name: "Longest", value: Self.length(longest.seconds), detail: longest.kind)]
+        stats = [Stat(name: "Workouts", value: list.count.formatted()), Stat(name: "Longest", value: Self.length(longest.seconds), detail: longest.kind, day: length == .day ? nil : longest.day)]
         rows = list.sorted { $0.start > $1.start }.map { workout in
             let day = workout.day
             let name = day == today || day == today + -1 ? day.name(today: today) : day.words(Day.short)
@@ -168,7 +175,7 @@ struct Period {
                 let start = first + 7 * i, end = start + 6
                 // Named where a month starts.
                 let tick = start.monthStart() == start || end.monthStart() != start.monthStart() ? end.words(.dateTime.month(.abbreviated)) : ""
-                return Bar(last: end, into: .week, name: Day.words(start, end, .dateTime.day().month(.wide)), tick: tick)
+                return Bar(last: end, into: .week, name: Day.words(start, end, "dMMMM"), tick: tick)
             }
         case .year:
             return (0..<12).map { i in
@@ -245,10 +252,10 @@ struct Day: Hashable, Comparable {
         return noon.formatted(style)
     }
     /// "21 – 27 December". Repeats nothing the two dates share.
-    static func words(_ first: Day, _ last: Day, _ style: Date.FormatStyle) -> String {
+    static func words(_ first: Day, _ last: Day, _ template: String) -> String {
         let formatter = DateIntervalFormatter()
         formatter.timeZone = .gmt
-        formatter.dateTemplate = style == .dateTime.day().month(.wide) ? "dMMMM" : "MMMy"
+        formatter.dateTemplate = template
         return formatter.string(from: first.noon, to: last.noon)
     }
     static func hour(_ hour: Int) -> String {

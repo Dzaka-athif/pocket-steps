@@ -17,7 +17,10 @@ struct HistoryScreen: View {
     @State private var day: Day
     /// Goes up when other bars appear, so they grow from the ground again.
     @State private var turn = 0
+    /// Where the bars you went into were opened from.
+    @State private var trail: [Place] = []
     private let today = Day(of: Date())
+    private struct Place { var length: Period.Length, day: Day }
     /// Only for previews: a bar that's already being read.
     private let picked: Int?
 
@@ -37,10 +40,13 @@ struct HistoryScreen: View {
         VStack(alignment: .leading, spacing: 0) {
             top
             if let history, let period, !history.isEmpty {
-                Choices(length: $length.onSet { open($0, at: min(period.last, today)) })
+                Choices(length: $length.onSet {
+                    trail = []
+                    show($0, at: min(period.last, today))
+                })
                     .padding(.top, 8)
-                Reading(period: period, length: length, turn: turn, picked: picked) { by in
-                    open(length, at: min(today, Period.step(length, from: day, by: by)))
+                Reading(period: period, length: length, turn: turn, picked: picked, back: trail.isEmpty ? nil : goBack) { by in
+                    show(length, at: min(today, Period.step(length, from: day, by: by)))
                 } open: { bar in
                     if let into = bar.into, let last = bar.last { open(into, at: min(last, today)) }
                 }
@@ -66,7 +72,15 @@ struct HistoryScreen: View {
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
     }
 
+    /// Goes into a bar or a day, and remembers the way out.
     private func open(_ next: Period.Length, at last: Day) {
+        trail.append(Place(length: length, day: day))
+        show(next, at: last)
+    }
+    private func goBack() {
+        if let place = trail.popLast() { show(place.length, at: place.day) }
+    }
+    private func show(_ next: Period.Length, at last: Day) {
         turn += 1
         withAnimation(.snappy(duration: 0.32)) {
             length = next
@@ -134,6 +148,7 @@ struct HistoryScreen: View {
             .padding(.horizontal, 16)
         }
         .scrollBounceBehavior(.basedOnSize)
+        .scrollIndicatorsFlash(onAppear: true)
         .frame(maxHeight: .infinity)
         .background(Theme.panel)
         .clipShape(.rect(cornerRadius: 14))
@@ -144,19 +159,29 @@ struct HistoryScreen: View {
     private func figures(_ period: Period) -> some View {
         HStack(alignment: .top, spacing: 28) {
             ForEach(period.stats, id: \.name) { stat in
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(stat.name).font(.footnote).foregroundStyle(Theme.quiet)
-                    HStack(alignment: .firstTextBaseline, spacing: 6) {
-                        Text(stat.value).font(.title2.weight(.semibold).monospacedDigit())
-                        if !stat.detail.isEmpty { Text(stat.detail).font(.footnote).foregroundStyle(Theme.quiet) }
-                    }
+                if let day = stat.day {
+                    Button { open(.day, at: day) } label: { figure(stat).contentShape(Rectangle()) }
+                        .buttonStyle(.plain)
+                        .accessibilityHint("Opens that day.")
+                } else {
+                    figure(stat)
                 }
-                .accessibilityElement(children: .combine)
             }
         }
         .lineLimit(1)
         .minimumScaleFactor(0.7)
-        .frame(maxWidth: .infinity, minHeight: 50, alignment: .topLeading)
+        .frame(maxWidth: .infinity, minHeight: 66, alignment: .topLeading)
+    }
+
+    private func figure(_ stat: Period.Stat) -> some View {
+        VStack(alignment: .leading, spacing: 1) {
+            Text(stat.name).font(.footnote).foregroundStyle(Theme.quiet)
+            Text(stat.value).font(.title2.weight(.semibold).monospacedDigit())
+            if !stat.detail.isEmpty {
+                Text(stat.detail).font(.footnote).foregroundStyle(stat.day == nil ? Theme.quiet : Theme.blue)
+            }
+        }
+        .accessibilityElement(children: .combine)
     }
 
     private var welcome: some View {
@@ -225,6 +250,7 @@ private struct Reading: View {
     let length: Period.Length
     let turn: Int
     @State var picked: Int?
+    let back: (() -> Void)?
     let page: (Int) -> Void
     let open: (Period.Bar) -> Void
 
@@ -236,6 +262,7 @@ private struct Reading: View {
                 .padding(.top, 24)
         }
         .sensoryFeedback(.selection, trigger: picked) { _, now in now != nil }
+        .onChange(of: turn) { picked = nil }
     }
 
     private var headline: some View {
@@ -254,11 +281,28 @@ private struct Reading: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
                 Spacer(minLength: 0)
+                if let bar, bar.into != nil {
+                    pill("Open") { open(bar) }.accessibilityLabel("Open \(bar.name)")
+                } else if let back {
+                    pill("Back", go: back)
+                }
                 pager("Earlier", "chevron.left", isOn: period.canGoBack) { page(-1) }
                 pager("Later", "chevron.right", isOn: period.canGoOn) { page(1) }
             }
         }
         .accessibilityElement(children: .contain)
+    }
+
+    private func pill(_ name: String, go: @escaping () -> Void) -> some View {
+        Button(action: go) {
+            Text(name)
+                .font(.callout.weight(.medium))
+                .padding(.horizontal, 16)
+                .frame(minHeight: 44)
+                .background(Theme.blue.opacity(0.13), in: .capsule)
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
     }
 
     private func pager(_ name: String, _ icon: String, isOn: Bool, _ go: @escaping () -> Void) -> some View {
@@ -343,6 +387,8 @@ private struct Chart: View {
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var touchedAt: Date?
+    /// The bar that was being read when the finger came down.
+    @State private var before: Int?
     private let names = 28.0 // the row under the bars
     private let gutter = 50.0 // the numbers beside them
 
@@ -407,21 +453,29 @@ private struct Chart: View {
         .accessibilityHidden(bar.value == nil)
     }
 
-    /// Sliding or holding reads a bar. A quick tap opens it.
+    /// Sliding reads the bars, and the last one stays, with a button to open it. Tapping a
+    /// wide bar opens it. Narrow ones are easy to miss, so those take a second tap.
     private func touch(wide: CGFloat) -> some Gesture {
         DragGesture(minimumDistance: 0)
             .onChanged { finger in
-                if touchedAt == nil { touchedAt = finger.time }
+                if touchedAt == nil {
+                    touchedAt = finger.time
+                    before = picked
+                }
                 let index = min(max(Int(finger.location.x / wide), 0), period.bars.count - 1)
                 let next = period.bars[index].value == nil ? nil : index
                 if next != picked { picked = next }
             }
             .onEnded { finger in
                 let isTap = finger.time.timeIntervalSince(touchedAt ?? finger.time) < 0.3 && abs(finger.translation.width) < 10
-                let index = picked
                 touchedAt = nil
-                picked = nil
-                if isTap, let index, period.bars.indices.contains(index), period.bars[index].into != nil { open(period.bars[index]) }
+                guard isTap, let index = picked, period.bars.indices.contains(index) else { return }
+                let isSame = before == index
+                if period.bars[index].into != nil, wide >= 22 || isSame {
+                    open(period.bars[index])
+                } else if isSame {
+                    picked = nil
+                }
             }
     }
 }
