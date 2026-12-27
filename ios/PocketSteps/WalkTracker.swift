@@ -3,7 +3,7 @@ import HealthKit
 import Observation
 import UIKit
 
-/// Counts steps during a walk and passes them to the Mac.
+/// Counts steps during a walk and passes them to the web page and the Mac.
 ///
 /// Steps come from the motion sensor (CMPedometer), because Health data is
 /// locked while the phone is locked. The workout session is there to keep the
@@ -19,6 +19,7 @@ final class WalkTracker: NSObject {
     /// Steps per second, or zero when no new steps have arrived for a while.
     private(set) var pace = 0.0
     private(set) var macStatus: MacLink.Status = .unpaired
+    private(set) var pageStatus: WebLink.Status = .unpaired
     /// Something that stops steps from being counted or sent while locked.
     private(set) var walkProblem: String?
     private(set) var pairingProblem: String?
@@ -32,6 +33,8 @@ final class WalkTracker: NSObject {
     @ObservationIgnored private var workout: HKWorkoutSession?
     @ObservationIgnored private var builder: HKLiveWorkoutBuilder?
     @ObservationIgnored private var link: MacLink!
+    @ObservationIgnored private var web: WebLink!
+    @ObservationIgnored private var pairingPage: Task<Void, Never>?
     @ObservationIgnored private var heartbeat: Task<Void, Never>?
     @ObservationIgnored private var pairing: Task<Void, Never>?
     @ObservationIgnored private var unconfirmedMac: PairedMac?
@@ -65,14 +68,23 @@ final class WalkTracker: NSObject {
                 }
             }
         )
+        web = WebLink(
+            onStatus: { [weak self] status in
+                Task { @MainActor in self?.pageStatus = status }
+            },
+            onPaired: { [weak self] page in
+                Task { @MainActor in self?.paired(with: page) }
+            }
+        )
         NotificationCenter.default.addObserver(forName: .NSCalendarDayChanged, object: nil, queue: .main) { [weak self] _ in
             Task { @MainActor in self?.dayChanged() }
         }
     }
 
-    /// Reconnects to the Mac paired earlier, if there is one.
+    /// Reconnects to the page and the Mac paired earlier, if there are any.
     func connect() {
         guard heartbeat == nil else { return }
+        if let page = PairedPage.load() { web.start(page) }
         if let mac = PairedMacStore.paired.load() {
             link.start(mac)
         } else {
@@ -89,9 +101,69 @@ final class WalkTracker: NSObject {
         }
     }
 
+    /// The app came to the front.
+    func opened() {
+        web.hurry()
+        readHistory()
+    }
+
     // MARK: Pairing
 
-    func pair(_ code: PairingCode) {
+    /// Where the steps can be seen right now, for the top of the screen.
+    var viewer: Viewer {
+        if pageStatus == .connected { return .connected("Showing on your computer") }
+        if case .connected(let name) = macStatus { return .connected("Connected to \(name)") }
+        switch pageStatus {
+        case .offline: return .looking("Connecting…")
+        case .waiting: return .looking("Open \(WebLink.site) to watch")
+        case .connected, .unpaired: break
+        }
+        switch macStatus {
+        case .unpaired, .connected: return .none
+        case .searching: return .looking("Looking for your Mac…")
+        case .failed(let reason), .refused(let reason): return .problem(reason)
+        }
+    }
+
+    func pair(_ pairing: Pairing) {
+        switch pairing {
+        case .mac(let code): pair(code)
+        case .page(let code):
+            pairingProblem = nil
+            web.pair(code: code)
+            pairingPage?.cancel()
+            pairingPage = Task { [weak self] in
+                // One second at a time, so time spent paused in the background doesn't count.
+                for _ in 0..<20 {
+                    try? await Task.sleep(for: .seconds(1))
+                    guard !Task.isCancelled else { return }
+                }
+                guard let self else { return }
+                web.cancelPairing()
+                pairingPage = nil
+                say("The page didn't answer. Check that this iPhone is online and the page still shows a code, then scan it again.")
+            }
+        }
+    }
+
+    private func paired(with page: PairedPage) {
+        pairingPage?.cancel()
+        pairingPage = nil
+        pairingProblem = page.save()
+            ? nil
+            : "Connected, but this iPhone couldn't save the pairing. You'll need to scan the code again next time."
+        sendUpdate()
+    }
+
+    func forgetPage() {
+        pairingPage?.cancel()
+        pairingPage = nil
+        pairingProblem = nil
+        PairedPage.forget()
+        web.forget()
+    }
+
+    private func pair(_ code: PairingCode) {
         pairingProblem = nil
         unconfirmedMac = nil
         // The Mac may accept this just as iOS pauses the app, so remember it first.
@@ -171,13 +243,17 @@ final class WalkTracker: NSObject {
     private func pairingFailed(_ reason: String) {
         pairing?.cancel()
         pairing = nil
-        pairingProblem = reason
+        say(reason)
         if let mac = PairedMacStore.paired.load() {
             link.start(mac)
         } else if !tryPendingMac() {
             link.stop()
         }
-        // Long enough to read. The old Mac may well be connected again by then.
+    }
+
+    private func say(_ reason: String) {
+        pairingProblem = reason
+        // Long enough to read. The old one may well be connected again by then.
         Task { [weak self] in
             try? await Task.sleep(for: .seconds(30))
             if self?.pairingProblem == reason { self?.pairingProblem = nil }
@@ -218,6 +294,7 @@ final class WalkTracker: NSObject {
         pedometer.stopUpdates()
         endedAt = Date()
         link.send(message(.end))
+        web.send(message(.end))
         isWalking = false
         walkProblem = nil
         updatePace()
@@ -307,8 +384,11 @@ final class WalkTracker: NSObject {
             self.history = history
             if let more = history.extraToday { extra = (History.name(of: Date()), more) }
             if isWalking { countToday() }
-            guard wantsHistory, !history.days.isEmpty else { return }
-            link.send(StepMessage(type: .history, days: history.days, hours: history.hours, workouts: history.workouts))
+            guard !history.days.isEmpty else { return }
+            var year = StepMessage(type: .history, days: history.days, hours: history.hours, workouts: history.workouts)
+            if wantsHistory { link.send(year) }
+            year.walks = history.walks
+            web.send(year)
         }
     }
 
@@ -327,7 +407,9 @@ final class WalkTracker: NSObject {
     }
 
     private func sendUpdate() {
-        link.send(isWalking ? message(.update) : StepMessage(type: .ping))
+        let message = isWalking ? message(.update) : StepMessage(type: .ping)
+        link.send(message)
+        web.send(message)
     }
 
     private func message(_ type: StepMessage.Kind) -> StepMessage {

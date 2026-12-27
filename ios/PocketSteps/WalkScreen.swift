@@ -1,5 +1,14 @@
 import SwiftUI
 
+/// Where the steps can be seen.
+enum Viewer: Equatable {
+    case none
+    case looking(String)
+    case connected(String)
+    /// Something that won't fix itself.
+    case problem(String)
+}
+
 /// Everything on the one screen, drawn from plain values.
 struct WalkScreen: View {
     let steps: Int
@@ -9,11 +18,12 @@ struct WalkScreen: View {
     let isWalking: Bool
     /// Steps per second.
     let pace: Double
-    let mac: MacLink.Status
+    let viewer: Viewer
     let walkProblem: String?
     let pairingProblem: String?
     let toggleWalk: () -> Void
-    let forgetMac: () -> Void
+    /// Missing when there's nothing to disconnect.
+    let forgetPage, forgetMac: (() -> Void)?
     let showHistory: () -> Void
 
     @State private var rings = 0
@@ -34,7 +44,7 @@ struct WalkScreen: View {
         }
         .foregroundStyle(Theme.ink)
         .preferredColorScheme(.dark)
-        // One big wave for every thousand steps, when the Mac connects, and when a walk ends.
+        // One big wave for every thousand steps, when a computer connects, and when a walk ends.
         .onChange(of: steps) { before, now in
             if isWalking, before > 0, now / 1000 > before / 1000 { rings += 1 }
         }
@@ -48,13 +58,13 @@ struct WalkScreen: View {
 
             VStack(alignment: .leading, spacing: 0) {
                 if startedAt == nil {
-                    Text(needsPairing ? "Connect your Mac" : "Tap Start walk, then lock your phone")
+                    Text(needsPairing ? "See your steps on your computer" : "Tap Start walk, then lock your phone")
                         .font(.system(size: 40, weight: .bold))
                         .tracking(-1.2)
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityAddTraits(.isHeader)
                     Text(needsPairing
-                        ? "Open Pocket Steps on your Mac, then point this iPhone's Camera at the code it shows."
+                        ? "Open \(WebLink.site) there, then point this iPhone's Camera at the code it shows."
                         : "If you lock it first, iOS pauses the app.")
                         .font(.title3)
                         .foregroundStyle(Theme.quiet)
@@ -90,7 +100,7 @@ struct WalkScreen: View {
                 .allowsHitTesting(false)
 
             VStack(alignment: .leading, spacing: 20) {
-                ForEach([walkProblem, pairingProblem ?? macProblem].compactMap { $0 }, id: \.self) { problem in
+                ForEach([walkProblem, pairingProblem ?? viewerProblem].compactMap { $0 }, id: \.self) { problem in
                     Text(problem)
                         .font(.callout)
                         .foregroundStyle(Theme.night)
@@ -150,12 +160,13 @@ struct WalkScreen: View {
 
     private var header: some View {
         HStack(alignment: .firstTextBaseline, spacing: 16) {
-            if mac != .unpaired, !isWalking {
+            if forgetPage != nil || forgetMac != nil, !isWalking {
                 Menu {
-                    Button("Forget this Mac", role: .destructive, action: forgetMac)
+                    if let forgetPage { Button("Disconnect the web page", role: .destructive, action: forgetPage) }
+                    if let forgetMac { Button("Forget this Mac", role: .destructive, action: forgetMac) }
                 } label: {
                     HStack(spacing: 5) {
-                        Text(macText).multilineTextAlignment(.leading)
+                        Text(viewerText).multilineTextAlignment(.leading)
                         Image(systemName: "chevron.down").font(.caption2.weight(.semibold))
                     }
                     .foregroundStyle(Theme.quiet)
@@ -164,7 +175,7 @@ struct WalkScreen: View {
                 }
                 .buttonStyle(.plain)
             } else {
-                Text(macText)
+                Text(viewerText)
                     .foregroundStyle(Theme.quiet)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -224,27 +235,22 @@ struct WalkScreen: View {
         .buttonStyle(.plain)
     }
 
-    /// Connecting the Mac comes first, so the button steps back.
-    private var needsPairing: Bool { mac == .unpaired && startedAt == nil }
+    /// Connecting a computer comes first, so the button steps back.
+    private var needsPairing: Bool { viewer == .none && startedAt == nil }
     private var isOutlined: Bool { isWalking || needsPairing }
     private var isConnected: Bool {
-        if case .connected = mac { true } else { false }
+        if case .connected = viewer { true } else { false }
     }
 
-    /// Something about the Mac that won't fix itself.
-    private var macProblem: String? {
-        switch mac {
-        case .failed(let reason), .refused(let reason): reason
-        default: nil
-        }
+    private var viewerProblem: String? {
+        if case .problem(let reason) = viewer { reason } else { nil }
     }
 
-    private var macText: String {
-        switch mac {
-        case .unpaired: "Not connected to a Mac yet"
-        case .searching: "Looking for your Mac…"
-        case .connected(let name): "Connected to \(name)"
-        case .failed, .refused: "Not connected"
+    private var viewerText: String {
+        switch viewer {
+        case .none: "Not on your computer yet"
+        case .looking(let text), .connected(let text): text
+        case .problem: "Not connected"
         }
     }
 }

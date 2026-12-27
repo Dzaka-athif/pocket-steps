@@ -3,10 +3,11 @@ import SwiftUI
 struct ContentView: View {
     let tracker: WalkTracker
     @Environment(\.scenePhase) private var phase
-    @State private var pairing: PairingCode?
+    @State private var pairing: Pairing?
     @State private var isAsking = false
     @State private var isUnreadable = false
     @State private var isForgetting = false
+    @State private var isLeavingPage = false
     @State private var showsHistory = false
 
     var body: some View {
@@ -15,28 +16,33 @@ struct ContentView: View {
         }
         .background(Theme.night)
         .task { tracker.connect() }
-        .onChange(of: phase, initial: true) { if phase == .active { tracker.readHistory() } }
+        .onChange(of: phase, initial: true) { if phase == .active { tracker.opened() } }
         .onOpenURL { link in
-            pairing = PairingCode(link: link)
+            pairing = Pairing(link: link)
             isAsking = pairing != nil
             isUnreadable = pairing == nil
         }
         // Any website could open a link like this, so always ask.
-        .alert("Send your steps to \(pairing?.mac.name ?? "this Mac")?", isPresented: $isAsking, presenting: pairing) { pairing in
+        .alert(pairing?.question ?? "", isPresented: $isAsking, presenting: pairing) { pairing in
             Button("Connect") { tracker.pair(pairing) }
             Button("Cancel", role: .cancel) {}
         } message: { _ in
-            Text("Only connect if you just scanned the code on your own Mac.")
+            Text("Only connect if you just scanned the code on your own computer.")
         }
         .confirmationDialog("Stop sending steps to this Mac?", isPresented: $isForgetting, titleVisibility: .visible) {
             Button("Forget this Mac", role: .destructive) { tracker.forgetMac() }
         } message: {
             Text("To connect again, scan the code on your Mac.")
         }
+        .confirmationDialog("Stop showing your steps on the web page?", isPresented: $isLeavingPage, titleVisibility: .visible) {
+            Button("Disconnect", role: .destructive) { tracker.forgetPage() }
+        } message: {
+            Text("To connect again, scan the code on the page.")
+        }
         .alert("That code didn't work", isPresented: $isUnreadable) {
             Button("OK") {}
         } message: {
-            Text("Scan the code on the Pocket Steps page on your Mac. If it's the right one, update this app.")
+            Text("Scan the code on the Pocket Steps page on your computer. If it's the right one, update this app.")
         }
     }
 
@@ -57,7 +63,7 @@ struct ContentView: View {
             endedAt: tracker.endedAt,
             isWalking: tracker.isWalking,
             pace: tracker.pace,
-            mac: tracker.macStatus,
+            viewer: tracker.viewer,
             walkProblem: tracker.walkProblem,
             pairingProblem: tracker.pairingProblem,
             toggleWalk: {
@@ -67,7 +73,8 @@ struct ContentView: View {
                     Task { await tracker.startWalk() }
                 }
             },
-            forgetMac: { isForgetting = true },
+            forgetPage: tracker.pageStatus == .unpaired ? nil : { isLeavingPage = true },
+            forgetMac: tracker.macStatus == .unpaired ? nil : { isForgetting = true },
             showHistory: { withAnimation(.easeOut(duration: 0.3)) { showsHistory = true } }
         )
     }

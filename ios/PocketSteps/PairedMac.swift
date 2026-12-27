@@ -15,6 +15,31 @@ struct PairedMac: Codable, Equatable, Sendable {
     var shortID: String { String(fingerprint.base64URL.prefix(16)) }
 }
 
+/// What a scanned code leads to.
+enum Pairing: Equatable, Sendable {
+    /// A web page, and the random secret it shows.
+    case page(Data)
+    case mac(PairingCode)
+
+    init?(link: URL) {
+        let items = URLComponents(url: link, resolvingAgainstBaseURL: false)?.queryItems
+        if link.scheme == "pocketsteps", link.host() == "pair", items?.first(where: { $0.name == "v" })?.value == "2" {
+            guard let code = items?.first(where: { $0.name == "k" })?.value.flatMap({ Data(base64URL: $0) }), code.count == 32 else { return nil }
+            self = .page(code)
+        } else {
+            guard let code = PairingCode(link: link) else { return nil }
+            self = .mac(code)
+        }
+    }
+
+    var question: String {
+        switch self {
+        case .page: "Show your steps on this web page?"
+        case .mac(let code): "Send your steps to \(code.mac.name)?"
+        }
+    }
+}
+
 /// What the QR code on the Mac says.
 struct PairingCode: Equatable, Sendable {
     let mac: PairedMac

@@ -1,6 +1,6 @@
 import Foundation
 
-/// One line of JSON sent to the Mac. Counts are running totals, so a lost
+/// What's sent to the Mac or the web page, as JSON. Counts are running totals, so a lost
 /// message is corrected by the next one.
 struct StepMessage: Codable, Sendable {
     enum Kind: String, Codable, Sendable {
@@ -26,6 +26,9 @@ struct StepMessage: Codable, Sendable {
     /// Steps in each of the 24 hours of those days.
     var hours: [String: [Int]]?
     var workouts: [History.Workout]?
+    /// The walks counted here, and a name for this past year. Only the web page needs these.
+    var walks: [History.Workout]?
+    var id: String?
 }
 
 extension Date {

@@ -8,6 +8,8 @@ enum EndingStore: String {
     case unsent = "unsent-walks"
     /// Where the walk in progress would end if the app closed now.
     case current = "current-walk"
+    /// How the last walk ended, or would end now, for the web page.
+    case last = "last-walk"
 
     private var file: URL { .applicationSupportDirectory.appending(path: "\(rawValue).json") }
 
