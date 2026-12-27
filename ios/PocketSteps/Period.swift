@@ -2,7 +2,7 @@ import Foundation
 
 /// What a day, week, month, half year or year of history says: its bars, its headline and
 /// its figures. Only sums and words, nothing on screen. Matches mac/public/periods.js, so
-/// change both together.
+/// change both together. Here it can also start on any day or hour, because the bars slide.
 struct Period {
     enum Metric: String, CaseIterable { case steps, workouts }
     enum Length: String, CaseIterable {
@@ -17,35 +17,85 @@ struct Period {
             }
         }
     }
+    /// One hour, day, week or month. Its words are only worked out when they're needed.
     struct Bar: Equatable {
-        /// The days it covers. An hour's bar has none, because there's nothing to open.
-        var last: Day?
-        var into: Length?
+        var metric = Metric.steps
+        /// How long the period it stands in is.
+        var length: Length
+        var first: Day, last: Day
         /// The hour it covers, in a day.
         var hour: Int?
         var value: Int?
-        /// Its own headline, for while a finger is on it.
-        var figure = "", unit = "", name = ""
+
+        /// What it opens. An hour has nothing to open.
+        var into: Length? {
+            switch length {
+            case .day: nil
+            case .week, .month: .day
+            case .half: .week
+            case .year: .month
+            }
+        }
+        /// Its own headline.
+        var figure: String { metric == .steps ? (value ?? 0).formatted() : Period.length(Double(value ?? 0)) }
+        var unit: String { metric == .workouts ? "of workouts" : length == .half || length == .year ? "steps a day" : "steps" }
+        var name: String {
+            switch length {
+            case .day: Day.hours(hour ?? 0)
+            case .week, .month: first.words(Day.long)
+            case .half: Day.words(first, last, "dMMMM")
+            case .year: first.words(.dateTime.month(.wide).year())
+            }
+        }
         /// Under the bar. Often empty, so the names have room.
-        var tick = ""
+        var tick: String {
+            switch length {
+            case .day: (hour ?? 0) % 6 == 0 ? Day.hour(hour ?? 0) : ""
+            case .week: first.words(.dateTime.weekday(.abbreviated))
+            case .month: first.dayOfMonth % 7 == 1 ? "\(first.dayOfMonth)" : ""
+            // Named where a month starts.
+            case .half: first.monthStart() == first || last.monthStart() != first.monthStart() ? last.words(.dateTime.month(.abbreviated)) : ""
+            case .year: first.words(.dateTime.month(.narrow))
+            }
+        }
     }
     struct Line: Equatable { var at: Int, name: String }
     /// The ones that belong to a day can open it.
     struct Stat: Equatable { var name: String, value: String, detail = "", day: Day? = nil }
     struct Row: Equatable { var kind: String, when: String, length: String }
 
-    var first: Day, last: Day
+    let window: Window
+    var first: Day { window.first }
+    var last: Day { window.last }
     /// `since` is for the oldest period, which may only be there in part.
     var title = "", since = "", figure = "", unit = ""
     var value: Int?
     var bars: [Bar] = [], lines: [Line] = [], stats: [Stat] = [], rows: [Row] = []
     /// Why there are no bars, if there aren't any.
     var empty = ""
-    var canGoBack = false, canGoOn = false
-
     // MARK: Which days
 
-    private static let weeks = 26 // in half a year
+    static let weeks = 26 // in half a year
+
+    /// The days on screen. Usually a whole week or month, but it can start anywhere.
+    struct Window: Equatable {
+        var length: Length
+        var first: Day
+        /// Where a day's 24 hours start.
+        var hour = 0
+
+        var last: Day {
+            switch length {
+            case .day: hour == 0 ? first : first + 1
+            case .week: first + 6
+            case .month: first == first.monthStart() ? first.monthEnd : first + (Timeline.shown(.month) - 1)
+            case .half: first + (7 * weeks - 1)
+            case .year: first.monthStart(11).monthEnd
+            }
+        }
+        /// The calendar's own day, week or month.
+        static func around(_ day: Day, _ length: Length) -> Window { Window(length: length, first: span(length, around: day).first) }
+    }
 
     static func span(_ length: Length, around day: Day) -> (first: Day, last: Day) {
         switch length {
@@ -56,144 +106,89 @@ struct Period {
         case .year: (day.monthStart(-11), day.monthEnd)
         }
     }
-    /// The last day of the period before (-1) or after (1).
-    static func step(_ length: Length, from day: Day, by direction: Int) -> Day {
-        let (first, last) = span(length, around: day)
-        if direction < 0 { return first + -1 }
-        switch length {
-        case .year: return last.monthStart(12).monthEnd
-        case .half: return span(length, around: last + 7 * weeks).last
-        default: return span(length, around: last + 1).last
-        }
-    }
-
     // MARK: What they say
 
-    init(_ history: History, _ metric: Metric, _ length: Length, around day: Day, today: Day) {
-        (first, last) = Self.span(length, around: day)
-        let days = history.days.compactMap { name, steps in Day(name).map { ($0, steps) } }
-        let workouts = history.allWorkouts
-        let oldest = min(days.map(\.0).min() ?? today, workouts.map(\.day).min() ?? today)
-        canGoBack = first > oldest
-        canGoOn = last < today
-        title = switch length {
-        case .day: first.name(today: today)
+    init(_ past: Past, _ metric: Metric, _ window: Window, today: Day) {
+        self.window = window
+        let first = window.first, last = window.last
+        title = switch window.length {
+        case .day: window.hour == 0 ? first.name(today: today) : Day.words(first, hour: window.hour)
         case .week: Day.words(first, last, "dMMMM")
-        case .month: first.words(.dateTime.month(.wide).year())
+        case .month: first == first.monthStart() ? first.words(.dateTime.month(.wide).year()) : Day.words(first, last, "dMMMy")
         case .half: Day.words(first, last, "dMMMy")
         case .year: Day.words(first, last, "MMMy")
         }
-        if length != .day, oldest > first, oldest <= last {
-            since = ", from \(oldest.words(.dateTime.day().month(.abbreviated)))"
+        if window.length != .day, past.oldest > first, past.oldest <= last {
+            since = ", from \(past.oldest.words(.dateTime.day().month(.abbreviated)))"
         }
-        bars = Self.parts(length, first, last)
+        bars = Self.bars(window).map { past.filled($0, metric, today) }
         switch metric {
-        case .steps: addSteps(days.filter { $0.0 >= first && $0.0 <= last }, history.hours, length, today)
-        case .workouts: addWorkouts(workouts.filter { $0.day >= first && $0.day <= last }, length, today)
+        case .steps: addSteps(past, today)
+        case .workouts: addWorkouts(past, today)
         }
     }
 
-    private mutating func addSteps(_ days: [(Day, Int)], _ allHours: [String: [Int]], _ length: Length, _ today: Day) {
-        let hours = allHours[first.key]
-        let isAverage = length == .half || length == .year
-        var from = first
-        for i in bars.indices {
-            if let hour = bars[i].hour {
-                bars[i].value = hours.flatMap { $0[hour] > 0 ? $0[hour] : nil }
-            } else if let end = bars[i].last {
-                bars[i].value = Self.average(days.filter { $0.0 >= from && $0.0 <= end }, today)
-                from = end + 1
-            }
-            bars[i].figure = (bars[i].value ?? 0).formatted()
-            bars[i].unit = isAverage ? "steps a day" : "steps"
-        }
-        let total = days.reduce(0) { $0 + $1.1 }
-        value = length == .day ? total : Self.average(days, today)
+    private mutating func addSteps(_ past: Past, _ today: Day) {
+        let isDay = window.length == .day
+        let days = past.days(first, last)
+        let total = window.hour == 0 ? days.reduce(0) { $0 + $1.1 } : bars.reduce(0) { $0 + ($1.value ?? 0) }
+        value = isDay ? total : Past.average(days, today)
         figure = (value ?? 0).formatted()
         // Said out loud, or the average and the total wouldn't add up.
         let leavesOutToday = days.count > 1 && days.contains { $0.0 == today }
-        unit = length == .day ? "steps" : leavesOutToday ? "steps a day, up to yesterday" : "steps a day"
+        unit = isDay ? "steps" : leavesOutToday ? "steps a day, up to yesterday" : "steps a day"
         lines = Self.lines(upTo: bars.compactMap(\.value).max() ?? 0, in: Self.stepSizes).map { Line(at: $0, name: $0.formatted()) }
-        if length != .day, let best = days.max(by: { ($0.1, $1.0) < ($1.1, $0.0) }) {
+        if !isDay, let best = days.max(by: { ($0.1, $1.0) < ($1.1, $0.0) }) {
             stats = [Stat(name: "Total", value: total.formatted()), Stat(name: "Best day", value: best.1.formatted(), detail: best.0.words(Day.short), day: best.0)]
         }
         // Each hour of the clock, over all these days together.
         var byHour = Array(repeating: 0, count: 24)
-        for (day, _) in days { for (hour, steps) in (allHours[day.key] ?? []).enumerated() where hour < 24 { byHour[hour] += steps } }
-        if let most = byHour.max(), most > 0, let hour = byHour.firstIndex(of: most) {
-            stats.append(Stat(name: "Busiest hour", value: Day.hour(hour), detail: length == .day ? "\(most.formatted()) steps" : ""))
+        if isDay {
+            for bar in bars { byHour[bar.hour ?? 0] += bar.value ?? 0 }
+        } else {
+            for (day, _) in days { for (hour, steps) in (past.hours[day] ?? []).enumerated() where hour < 24 { byHour[hour] += steps } }
         }
-        if days.isEmpty {
+        if let most = byHour.max(), most > 0, let hour = byHour.firstIndex(of: most) {
+            stats.append(Stat(name: "Busiest hour", value: Day.hour(hour), detail: isDay ? "\(most.formatted()) steps" : ""))
+        }
+        if days.isEmpty || (window.hour != 0 && total == 0) {
             empty = "No steps"
-        } else if length == .day, hours == nil {
+        } else if isDay, window.hour == 0, past.hours[first] == nil {
             empty = "No hours for this day yet."
         }
     }
 
-    private mutating func addWorkouts(_ list: [History.Workout], _ length: Length, _ today: Day) {
-        var from = first
-        for i in bars.indices {
-            let seconds: Double
-            if let hour = bars[i].hour {
-                seconds = list.reduce(0) { $0 + $1.seconds(inHour: hour) }
-            } else {
-                let end = bars[i].last ?? last
-                seconds = list.filter { $0.day >= from && $0.day <= end }.reduce(0) { $0 + $1.seconds }
-                from = end + 1
-            }
-            bars[i].value = seconds > 0 ? Int(seconds.rounded()) : nil
-            bars[i].figure = Self.length(seconds)
-            bars[i].unit = "of workouts"
-        }
-        let total = list.reduce(0) { $0 + $1.seconds }
+    private mutating func addWorkouts(_ past: Past, _ today: Day) {
+        let from = Double(first.number * 24 + window.hour), to = window.length == .day ? from + 24 : Double((last.number + 1) * 24)
+        let list = past.workouts.filter { $0.at >= from && $0.at < to }
+        let total = list.reduce(0) { $0 + $1.workout.seconds }
         value = Int(total)
         figure = Self.length(total)
         unit = "of workouts"
         lines = Self.lines(upTo: bars.compactMap(\.value).max() ?? 0, in: Self.timeSizes).map { Line(at: $0, name: Self.length(Double($0))) }
-        guard let longest = list.max(by: { $0.seconds < $1.seconds }) else {
+        guard let longest = list.max(by: { $0.workout.seconds < $1.workout.seconds }) else {
             empty = "No workouts"
             return
         }
-        stats = [Stat(name: "Workouts", value: list.count.formatted()), Stat(name: "Longest", value: Self.length(longest.seconds), detail: longest.kind, day: length == .day ? nil : longest.day)]
-        rows = list.sorted { $0.start > $1.start }.map { workout in
-            let day = workout.day
-            let name = day == today || day == today + -1 ? day.name(today: today) : day.words(Day.short)
-            let at = Date(timeIntervalSince1970: workout.start / 1000).formatted(date: .omitted, time: .shortened)
-            let steps = workout.steps.map { "\($0.formatted()) steps" }
-            return Row(kind: workout.kind, when: [name, at, steps].compactMap { $0 }.joined(separator: " · "), length: Self.length(workout.seconds))
+        stats = [
+            Stat(name: "Workouts", value: list.count.formatted()),
+            Stat(name: "Longest", value: Self.length(longest.workout.seconds), detail: longest.workout.kind, day: window.length == .day ? nil : longest.day),
+        ]
+        rows = list.map { found in
+            let name = found.day == today || found.day == today + -1 ? found.day.name(today: today) : found.day.words(Day.short)
+            let at = Date(timeIntervalSince1970: found.workout.start / 1000).formatted(date: .omitted, time: .shortened)
+            let steps = found.workout.steps.map { "\($0.formatted()) steps" }
+            return Row(kind: found.workout.kind, when: [name, at, steps].compactMap { $0 }.joined(separator: " · "), length: Self.length(found.workout.seconds))
         }
     }
 
-    private static func parts(_ length: Length, _ first: Day, _ last: Day) -> [Bar] {
-        switch length {
-        case .day:
-            return (0..<24).map { Bar(hour: $0, name: Day.hours($0), tick: $0 % 6 == 0 ? Day.hour($0) : "") }
-        case .week, .month:
-            return (0..<(last.number - first.number + 1)).map { i in
-                let day = first + i
-                let tick = length == .week ? day.words(.dateTime.weekday(.abbreviated)) : i % 7 == 0 ? "\(i + 1)" : ""
-                return Bar(last: day, into: .day, name: day.words(Day.long), tick: tick)
-            }
-        case .half:
-            return (0..<weeks).map { i in
-                let start = first + 7 * i, end = start + 6
-                // Named where a month starts.
-                let tick = start.monthStart() == start || end.monthStart() != start.monthStart() ? end.words(.dateTime.month(.abbreviated)) : ""
-                return Bar(last: end, into: .week, name: Day.words(start, end, "dMMMM"), tick: tick)
-            }
-        case .year:
-            return (0..<12).map { i in
-                let start = first.monthStart(i)
-                return Bar(last: start.monthEnd, into: .month, name: start.words(.dateTime.month(.wide).year()), tick: start.words(.dateTime.month(.narrow)))
-            }
+    private static func bars(_ window: Window) -> [Bar] {
+        let timeline = Timeline(window.length, from: window.first)
+        let count = switch window.length {
+        case .month: window.last.number - window.first.number + 1
+        default: Timeline.shown(window.length)
         }
-    }
-
-    /// Today isn't over, so averages leave it out unless it's all there is.
-    private static func average(_ days: [(Day, Int)], _ today: Day) -> Int? {
-        let finished = days.filter { $0.0 != today }
-        let used = finished.isEmpty ? days : finished
-        return used.isEmpty ? nil : Int((Double(used.reduce(0) { $0 + $1.1 }) / Double(used.count)).rounded())
+        return (0..<count).map { timeline.bar($0 + window.hour) }
     }
 
     /// Round numbers for the lines across the chart, at most four above zero.
@@ -211,6 +206,148 @@ struct Period {
     }
 }
 
+/// All the bars of one length, side by side, from the oldest to today's.
+struct Timeline: Equatable {
+    let length: Period.Length
+    private let origin: Day
+    /// How many there are.
+    let count: Int
+
+    /// How many fit on screen.
+    static func shown(_ length: Period.Length) -> Int {
+        switch length {
+        case .day: 24
+        case .week: 7
+        case .month: 31
+        case .half: Period.weeks
+        case .year: 12
+        }
+    }
+
+    /// Only for counting from a bar.
+    fileprivate init(_ length: Period.Length, from origin: Day) {
+        self.length = length
+        self.origin = origin
+        count = 0
+    }
+    init(_ length: Period.Length, oldest: Day, today: Day) {
+        self.length = length
+        // At least one whole period, and today's own is whole too.
+        let now = Period.Window.around(today, length).first
+        origin = min(Period.Window.around(oldest, length == .half ? .week : length == .year ? .month : length).first, now)
+        count = Timeline(length, from: origin).index(of: .init(length: length, first: now)) + Self.shown(length)
+    }
+
+    func bar(_ index: Int) -> Period.Bar {
+        switch length {
+        case .day:
+            let day = origin + index / 24
+            return .init(length: length, first: day, last: day, hour: index % 24)
+        case .week, .month: return .init(length: length, first: origin + index, last: origin + index)
+        case .half: return .init(length: length, first: origin + 7 * index, last: origin + (7 * index + 6))
+        case .year:
+            let start = origin.monthStart(index)
+            return .init(length: length, first: start, last: start.monthEnd)
+        }
+    }
+    /// What's on screen with this bar at the left.
+    func window(at index: Int) -> Period.Window {
+        let bar = bar(index)
+        return .init(length: length, first: bar.first, hour: bar.hour ?? 0)
+    }
+    func index(of window: Period.Window) -> Int {
+        let days = window.first.number - origin.number
+        return switch length {
+        case .day: days * 24 + window.hour
+        case .week, .month: days
+        case .half: days / 7
+        case .year: window.first.months - origin.months
+        }
+    }
+    /// The same days, or the closest there are bars for.
+    func nearest(to window: Period.Window) -> Period.Window { self.window(at: min(max(index(of: window), 0), end)) }
+    /// The last bar that can be at the left.
+    var end: Int { max(0, count - Self.shown(length)) }
+
+    /// Where a day, week or month starts, nearest to a bar.
+    func edge(near index: Int) -> Int? {
+        edges(around: index).min { abs($0 - index) < abs($1 - index) }
+    }
+    /// The next one after a bar, or the one before.
+    func edge(from index: Int, isOn: Bool) -> Int? {
+        let near = edges(around: index)
+        return isOn ? near.filter { $0 > index }.min() : near.filter { $0 < index }.max()
+    }
+    private func edges(around index: Int) -> [Int] {
+        let day = bar(min(max(index, 0), count - 1)).first
+        let firsts: [Day] = switch length {
+        case .day: [day + -1, day, day + 1]
+        case .week: [day.monday + -7, day.monday, day.monday + 7]
+        case .month: [day.monthStart(-1), day.monthStart(), day.monthStart(1)]
+        case .half, .year: []
+        }
+        return firsts.map { self.index(of: .init(length: length, first: $0)) }
+    }
+}
+
+/// The history, sorted out once so that any part of it can be summed while the bars slide.
+struct Past {
+    struct Found { var workout: History.Workout, day: Day, at: Double }
+
+    fileprivate private(set) var hours: [Day: [Int]] = [:]
+    /// Newest first. `at` is the hour it started, counted like the days.
+    fileprivate private(set) var workouts: [Found] = []
+    let oldest: Day
+    private var steps: [Day: Int] = [:]
+    private var seconds: [Day: Double] = [:]
+
+    init(_ history: History, today: Day) {
+        for (name, count) in history.days { if let day = Day(name) { steps[day] = count } }
+        for (name, counts) in history.hours where counts.count == 24 { if let day = Day(name) { hours[day] = counts } }
+        for workout in history.allWorkouts.sorted(by: { $0.start > $1.start }) {
+            let day = workout.day
+            workouts.append(Found(workout: workout, day: day, at: Double(day.number * 24) + workout.begin / 3600))
+            seconds[day, default: 0] += workout.seconds
+        }
+        oldest = min(steps.keys.min() ?? today, workouts.last?.day ?? today, today)
+    }
+
+    func days(_ first: Day, _ last: Day) -> [(Day, Int)] {
+        (first.number...max(first.number, last.number)).compactMap { number in
+            steps[Day(number: number)].map { (Day(number: number), $0) }
+        }
+    }
+
+    /// The bar with its value.
+    func filled(_ bar: Period.Bar, _ metric: Period.Metric, _ today: Day) -> Period.Bar {
+        var bar = bar
+        bar.metric = metric
+        switch metric {
+        case .steps:
+            if let hour = bar.hour {
+                bar.value = hours[bar.first].flatMap { $0[hour] > 0 ? $0[hour] : nil }
+            } else {
+                bar.value = Self.average(days(bar.first, bar.last), today)
+            }
+        case .workouts:
+            let total = if let hour = bar.hour {
+                seconds[bar.first] == nil ? 0 : workouts.reduce(0) { $1.day == bar.first ? $0 + $1.workout.seconds(inHour: hour) : $0 }
+            } else {
+                (bar.first.number...bar.last.number).reduce(0) { $0 + (seconds[Day(number: $1)] ?? 0) }
+            }
+            bar.value = total > 0 ? Int(total.rounded()) : nil
+        }
+        return bar
+    }
+
+    /// Today isn't over, so averages leave it out unless it's all there is.
+    static func average(_ days: [(Day, Int)], _ today: Day) -> Int? {
+        let finished = days.filter { $0.0 != today }
+        let used = finished.isEmpty ? days : finished
+        return used.isEmpty ? nil : Int((Double(used.reduce(0) { $0 + $1.1 }) / Double(used.count)).rounded())
+    }
+}
+
 /// A date without a time or a time zone, counted in days since 1970.
 struct Day: Hashable, Comparable {
     var number: Int
@@ -224,8 +361,11 @@ struct Day: Hashable, Comparable {
     /// From "2026-12-27".
     init?(_ key: String) {
         let parts = key.split(separator: "-").compactMap { Int($0) }
-        guard parts.count == 3, let date = Self.calendar.date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2])) else { return nil }
-        self.init(date: date)
+        guard parts.count == 3, (1...12).contains(parts[1]), (1...31).contains(parts[2]) else { return nil }
+        // Counting from March puts the leap day last. There are hundreds of these to read,
+        // and a calendar is slow.
+        let months = parts[0] * 12 + parts[1] - 3, year = months / 12
+        number = year * 365 + year / 4 - year / 100 + year / 400 + (153 * (months % 12) + 2) / 5 + parts[2] - 719_469
     }
     private init(date: Date) { number = Int((date.timeIntervalSince1970 / 86400).rounded(.down)) }
 
@@ -241,6 +381,12 @@ struct Day: Hashable, Comparable {
         return Day(date: Self.calendar.date(from: parts) ?? noon)
     }
     var monthEnd: Day { monthStart(1) + -1 }
+    var dayOfMonth: Int { Self.calendar.component(.day, from: noon) }
+    /// Counted in months.
+    var months: Int {
+        let parts = Self.calendar.dateComponents([.year, .month], from: noon)
+        return parts.year! * 12 + parts.month!
+    }
 
     // MARK: In words
 
@@ -261,6 +407,14 @@ struct Day: Hashable, Comparable {
         formatter.timeZone = .gmt
         formatter.dateTemplate = template
         return formatter.string(from: first.noon, to: last.noon)
+    }
+    /// "26 Dec, 6 pm – 27 Dec, 6 pm": the 24 hours from this one.
+    static func words(_ first: Day, hour: Int) -> String {
+        let formatter = DateIntervalFormatter()
+        formatter.timeZone = .gmt
+        formatter.dateTemplate = "dMMMj"
+        let start = Date(timeIntervalSince1970: Double(first.number * 24 + hour) * 3600)
+        return formatter.string(from: start, to: start.addingTimeInterval(86400))
     }
     static func hour(_ hour: Int) -> String {
         let text = Date(timeIntervalSince1970: Double(hour) * 3600).formatted(Date.FormatStyle(timeZone: .gmt).hour())
@@ -293,10 +447,14 @@ extension History.Workout {
         let shared = min(start + seconds * 1000, other.start + other.seconds * 1000) - max(start, other.start)
         return shared > 0 && shared >= min(seconds, other.seconds) * 500
     }
+    /// Seconds into its day.
+    var begin: Double {
+        let parts = Calendar.current.dateComponents([.hour, .minute, .second], from: Date(timeIntervalSince1970: start / 1000))
+        return Double(parts.hour! * 3600 + parts.minute! * 60 + parts.second!)
+    }
     /// How much of it falls in one hour of its day.
     func seconds(inHour hour: Int) -> Double {
-        let parts = Calendar.current.dateComponents([.hour, .minute, .second], from: Date(timeIntervalSince1970: start / 1000))
-        let begin = Double(parts.hour! * 3600 + parts.minute! * 60 + parts.second!)
+        let begin = begin
         return max(0, min(begin + seconds, Double(hour + 1) * 3600) - max(begin, Double(hour) * 3600))
     }
 }

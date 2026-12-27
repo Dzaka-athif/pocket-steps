@@ -82,8 +82,10 @@ Your place is the big figure, standing on the horizon. Beside it, a table: place
 
 Day, week, month, 6 months and year, for Steps or Workouts. The bars stand on a thin line just above the horizon, with nothing under them but their names: no reflection or glow.
 
-- The big figure is the period's. While you point at a bar, or slide a finger over it, it's that bar's.
-- Click a bar to go into it: a month from the year, a week from 6 months, a day from a week or month. Arrows go to the period before and after. "Back", Escape and the browser's Back return to exactly where you were, also after a visit to another view. Choosing History or the chosen range again goes to now.
+- The big figure is the period's. On the Mac, it's a bar's while you point at that bar. On the iPhone, a tapped bar says its own figure and date in a tooltip above it, and the big figure steps aside until you let the bar go.
+- Click a bar on the Mac, or tap the tooltip on the iPhone, to go into it: a month from the year, a week from 6 months, a day from a week or month. On the Mac, arrows go to the period before and after.
+- On the iPhone, the bars slide under your finger. A flick goes to the next day, week or month. A slow drag stays on any range you leave it on, and the figures follow once it rests. Hold a bar and slide to read along.
+- "Back", Escape and the browser's Back return to exactly where you were, also after a visit to another view. Choosing History or the chosen range again goes to now.
 - After opening a bar, show what was opened. Wait until the pointer moves before reading another bar.
 - The hills and the sunrise grow with the average you're looking at, so a strong month looks like one.
 - The bars are one blue, brighter the taller they are. Ember stays reserved for "Live".

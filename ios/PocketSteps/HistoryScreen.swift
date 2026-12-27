@@ -1,8 +1,9 @@
 import SwiftUI
 
 /// The past year: a day, week, month, half year or year of steps or workouts, standing on
-/// the horizon. Slide a finger over the bars to read them, tap one to go into it.
-/// Matches the History view in mac/public.
+/// the horizon. It moves like Apple Health: swipe sideways through time, tap a bar to read
+/// it, hold and slide to read along. Tap what it says to go into it.
+/// Shows the same as the History view in mac/public.
 struct HistoryScreen: View {
     /// Missing until it has been read.
     let history: History?
@@ -13,44 +14,41 @@ struct HistoryScreen: View {
     let close: () -> Void
 
     @State private var metric = Period.Metric.steps
-    @State private var length = Period.Length.month
-    @State private var day: Day
+    /// The days on screen, once the bars have come to rest.
+    @State private var window: Period.Window
     /// Goes up when other bars appear, so they grow from the ground again.
     @State private var turn = 0
     /// Where the bars you went into were opened from.
-    @State private var trail: [Place] = []
+    @State private var trail: [Period.Window] = []
     private let today = Day(of: Date())
-    private struct Place { var length: Period.Length, day: Day }
-    /// Only for previews: a bar that's already being read.
-    private let picked: Int?
 
-    init(history: History?, liveSteps: Int?, allowHealth: (() -> Void)?, close: @escaping () -> Void, showing metric: Period.Metric = .steps, _ length: Period.Length = .month, picked: Int? = nil) {
+    init(history: History?, liveSteps: Int?, allowHealth: (() -> Void)?, close: @escaping () -> Void) {
         self.history = history
         self.liveSteps = liveSteps
         self.allowHealth = allowHealth
         self.close = close
-        _metric = State(initialValue: metric)
-        _length = State(initialValue: length)
-        _day = State(initialValue: Day(of: Date()))
-        self.picked = picked
+        _window = State(initialValue: .around(Day(of: Date()), .month))
     }
 
     var body: some View {
-        let period = history.map { Period($0, metric, length, around: day, today: today) }
+        let past = history.map { Past($0, today: today) }
+        let period = past.map { Period($0, metric, window, today: today) }
         VStack(alignment: .leading, spacing: 0) {
             top
-            if let history, let period, !history.isEmpty {
-                Choices(length: $length.onSet {
+            if let history, let past, let period, !history.isEmpty {
+                Choices(length: Binding { window.length } set: { next in
                     trail = []
                     // Choosing what's already chosen goes to now.
-                    show($0, at: $0 == length ? today : min(period.last, today))
+                    show(.around(next == window.length ? today : min(window.last, today), next))
                 })
-                    .padding(.top, 8)
-                Reading(period: period, length: length, turn: turn, picked: picked, back: trail.isEmpty ? nil : goBack) { by in
-                    show(length, at: min(today, Period.step(length, from: day, by: by)))
+                .padding(.top, 8)
+                Reading(past: past, metric: metric, timeline: Timeline(window.length, oldest: past.oldest, today: today), today: today, start: window, back: trail.isEmpty ? nil : goBack) {
+                    window = $0
                 } open: { bar in
-                    if let into = bar.into, let last = bar.last { open(into, at: min(last, today)) }
+                    if let into = bar.into { open(.around(min(bar.last, today), into)) }
                 }
+                // More of the past may arrive while it's open, and then the bars count from another day.
+                .id("\(turn) \(past.oldest.number)")
                 .padding(.top, 14)
                 if !period.rows.isEmpty { list(period.rows).padding(.top, 8) }
                 ground(isLow: !period.rows.isEmpty)
@@ -74,7 +72,7 @@ struct HistoryScreen: View {
         .padding(.horizontal, 20)
         .padding(.vertical, 12)
         .backgroundPreferenceValue(Places.self) { places in
-            GeometryReader { full in scene(places, in: full) }.ignoresSafeArea()
+            GeometryReader { full in scene(places, past: past, in: full) }.ignoresSafeArea()
         }
         .foregroundStyle(Theme.ink)
         .preferredColorScheme(.dark)
@@ -82,18 +80,19 @@ struct HistoryScreen: View {
     }
 
     /// Goes into a bar or a day, and remembers the way out.
-    private func open(_ next: Period.Length, at last: Day) {
-        trail.append(Place(length: length, day: day))
-        show(next, at: last)
+    private func open(_ next: Period.Window) {
+        trail.append(window)
+        show(next)
     }
     private func goBack() {
-        if let place = trail.popLast() { show(place.length, at: place.day) }
+        if let place = trail.popLast() { show(place) }
     }
-    private func show(_ next: Period.Length, at last: Day) {
-        turn += 1
+    private func show(_ next: Period.Window) {
+        // The bars start with the oldest one, so there may not be a whole year before July.
+        let next = history.map { Timeline(next.length, oldest: Past($0, today: today).oldest, today: today).nearest(to: next) } ?? next
         withAnimation(.snappy(duration: 0.32)) {
-            length = next
-            day = last
+            turn += 1
+            window = next
         }
     }
 
@@ -162,14 +161,14 @@ struct HistoryScreen: View {
         .background(Theme.panel)
         .clipShape(.rect(cornerRadius: 14))
         .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(Theme.edge, lineWidth: 1))
-        .id("\(day.number) \(length)")
+        .id("\(window.first.number) \(window.hour) \(window.length)")
     }
 
     private func figures(_ period: Period) -> some View {
         HStack(alignment: .top, spacing: 28) {
             ForEach(period.stats, id: \.name) { stat in
                 if let day = stat.day {
-                    Button { open(.day, at: day) } label: { figure(stat).contentShape(Rectangle()) }
+                    Button { open(.around(day, .day)) } label: { figure(stat).contentShape(Rectangle()) }
                         .buttonStyle(.plain)
                         .accessibilityHint("Opens that day.")
                 } else {
@@ -231,10 +230,10 @@ struct HistoryScreen: View {
     }
 
     @ViewBuilder
-    private func scene(_ places: Places.Spots, in full: GeometryProxy) -> some View {
+    private func scene(_ places: Places.Spots, past: Past?, in full: GeometryProxy) -> some View {
         if let ground = places.ground.map({ full[$0] }) {
             // The hills and the sunrise grow with the steps being looked at.
-            let steps = history.flatMap { Period($0, .steps, length, around: day, today: today).value } ?? 0
+            let steps = past.flatMap { Period($0, .steps, window, today: today).value } ?? 0
             let frame = Landscape.Frame(
                 width: Float(full.size.width), height: Float(full.size.height),
                 feet: Float(ground.minY), ceiling: Float(ground.minY), end: Float(ground.maxY + 8)
@@ -251,93 +250,126 @@ struct HistoryScreen: View {
     }
 }
 
-/// The headline and the bars. The finger's place is kept here, because working out a whole
-/// period again for every move would make it stutter.
+/// The headline and the bars. Where the bars are is kept here, so that the rest of the
+/// screen waits until they rest.
 private struct Reading: View {
-    let period: Period
-    let length: Period.Length
-    let turn: Int
-    @State var picked: Int?
+    let past: Past
+    let metric: Period.Metric
+    let timeline: Timeline
+    let today: Day
     let back: (() -> Void)?
-    let page: (Int) -> Void
+    let settle: (Period.Window) -> Void
     let open: (Period.Bar) -> Void
+    /// The bar at the left.
+    @State private var start: Int
+    @State private var picked: Int?
+
+    init(past: Past, metric: Period.Metric, timeline: Timeline, today: Day, start: Period.Window, back: (() -> Void)?, settle: @escaping (Period.Window) -> Void, open: @escaping (Period.Bar) -> Void) {
+        self.past = past
+        self.metric = metric
+        self.timeline = timeline
+        self.today = today
+        self.back = back
+        self.settle = settle
+        self.open = open
+        _start = State(initialValue: timeline.index(of: timeline.nearest(to: start)))
+    }
 
     var body: some View {
+        let period = Period(past, metric, timeline.window(at: start), today: today)
         VStack(alignment: .leading, spacing: 0) {
-            headline
-            Chart(period: period, isGrown: turn, picked: $picked, open: open)
+            headline(period)
+                // The bar's own words take its place.
+                .opacity(picked == nil ? 1 : 0)
+                .accessibilityHidden(picked != nil)
+                .overlay {
+                    if picked != nil { Color.clear.contentShape(Rectangle()).onTapGesture { picked = nil }.accessibilityHidden(true) }
+                }
+            Chart(past: past, metric: metric, timeline: timeline, today: today, period: period, start: $start, picked: $picked, settle: { settle(timeline.window(at: start)) }, open: open)
                 .frame(minHeight: 110, maxHeight: .infinity)
                 .padding(.top, 24)
         }
+        .animation(.easeOut(duration: 0.16), value: picked == nil)
         .sensoryFeedback(.selection, trigger: picked) { _, now in now != nil }
-        .onChange(of: turn) { picked = nil }
     }
 
-    private var headline: some View {
-        // The bars may have changed under the finger.
-        let bar = picked.flatMap { period.bars.indices.contains($0) ? period.bars[$0] : nil }
-        let when = bar.map { length == .day ? "\(period.title), \($0.name)" : $0.name } ?? period.title + period.since
-        return VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: 8) {
-                Figure(text: bar?.figure ?? period.figure)
-                Spacer(minLength: 0)
-                if let bar, bar.into != nil {
-                    pill("Open") { open(bar) }.accessibilityLabel("Open \(bar.name)")
-                }
-            }
-            .contentShape(Rectangle())
-            .onTapGesture { picked = nil }
+    private func headline(_ period: Period) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Figure(text: period.figure)
             HStack(alignment: .bottom, spacing: 8) {
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(bar?.unit ?? period.unit).fontWeight(.semibold)
-                    Text(when).foregroundStyle(Theme.quiet)
+                    Text(period.unit).fontWeight(.semibold)
+                    Text(period.title + period.since).foregroundStyle(Theme.quiet)
                 }
                 .font(.callout)
                 .monospacedDigit()
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
+                .accessibilityElement(children: .combine)
                 Spacer(minLength: 0)
                 if let back {
-                    pill("Back", go: back)
+                    Button(action: back) {
+                        Text("Back")
+                            .font(.callout.weight(.medium))
+                            .padding(.horizontal, 16)
+                            .frame(minHeight: 44)
+                            .background(Theme.blue.opacity(0.13), in: .capsule)
+                            .contentShape(Capsule())
+                    }
+                    .buttonStyle(.plain)
                 }
-                pager("Earlier", "chevron.left", isOn: period.canGoBack) { page(-1) }
-                pager("Later", "chevron.right", isOn: period.canGoOn) { page(1) }
             }
+            .frame(minHeight: 44, alignment: .bottom)
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .contain)
     }
+}
 
-    private func pill(_ name: String, go: @escaping () -> Void) -> some View {
-        Button(action: go) {
-            Text(name)
-                .font(.callout.weight(.medium))
-                .padding(.horizontal, 16)
-                .frame(minHeight: 44)
-                .background(Theme.blue.opacity(0.13), in: .capsule)
-                .contentShape(Capsule())
+/// What a bar says while it's picked, over the bar. Tap it to go in.
+private struct Callout: View {
+    let bar: Period.Bar
+    let today: Day
+    let open: () -> Void
+
+    var body: some View {
+        Button(action: open) {
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    Figure(text: bar.figure, size: 40)
+                    Text(bar.unit).font(.callout.weight(.semibold))
+                }
+                HStack(spacing: 5) {
+                    Text(bar.hour == nil ? bar.name : "\(bar.first.name(today: today)), \(bar.name)")
+                    if bar.into != nil { Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(Theme.blue) }
+                }
+                .font(.callout)
+                .foregroundStyle(Theme.quiet)
+            }
+            .monospacedDigit()
+            .lineLimit(1)
+            .padding(.horizontal, 14)
+            .padding(.vertical, 10)
+            .background(Theme.panel, in: .rect(cornerRadius: 14))
+            .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(Theme.edge, lineWidth: 1))
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-    }
-
-    private func pager(_ name: String, _ icon: String, isOn: Bool, _ go: @escaping () -> Void) -> some View {
-        Button(action: go) {
-            Image(systemName: icon)
-                .font(.callout.weight(.semibold))
-                .frame(width: 44, height: 44)
-                .background(Theme.blue.opacity(0.13), in: .circle)
-                .contentShape(Circle())
-        }
-        .buttonStyle(.plain)
-        .opacity(isOn ? 1 : 0.35)
-        .disabled(!isOn)
-        .accessibilityLabel(name)
+        .disabled(bar.into == nil)
+        .accessibilityElement(children: .combine)
+        .accessibilityHint(bar.into == nil ? "" : "Opens it.")
     }
 }
 
 /// The big figure, set like the count, with its units smaller: "17,129" or "4 h 20 min".
 private struct Figure: View {
     let text: String
-    @ScaledMetric(relativeTo: .largeTitle) private var size = 68.0
+    @ScaledMetric private var size: Double
+
+    init(text: String, size: Double = 68) {
+        self.text = text
+        _size = ScaledMetric(wrappedValue: size, relativeTo: .largeTitle)
+    }
 
     var body: some View {
         text.split(separator: " ").enumerated().reduce(Text("")) { line, part in
@@ -394,107 +426,258 @@ private struct Choices: View {
 
 /// Bars on the horizon. Below them is only a row of names, then the ground.
 private struct Chart: View {
+    let past: Past
+    let metric: Period.Metric
+    let timeline: Timeline
+    let today: Day
     let period: Period
-    let isGrown: Int
+    @Binding var start: Int
     @Binding var picked: Int?
+    let settle: () -> Void
     let open: (Period.Bar) -> Void
 
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var touchedAt: Date?
-    /// The bar that was being read when the finger came down.
-    @State private var before: Int?
-    @GestureState private var isTouching = false
+    /// The lines across. The top one is as high as the bars go.
+    @State private var lines: [Period.Line] = []
+    @State private var isMoving = false
     private let names = 28.0 // the row under the bars
     private let gutter = 50.0 // the numbers beside them
 
     var body: some View {
+        let lines = lines.isEmpty ? period.lines : lines
+        let highest = lines.last?.at ?? 1
         GeometryReader { box in
-            let wide = (box.size.width - gutter) / CGFloat(period.bars.count), tall = box.size.height - names
-            let highest = CGFloat(period.lines.last?.at ?? 1)
+            let shown = Timeline.shown(timeline.length)
+            let wide = max(1, (box.size.width - gutter) / CGFloat(shown)), tall = max(1, box.size.height - names)
             ZStack(alignment: .topLeading) {
-                if period.empty.isEmpty {
-                    ForEach(period.lines, id: \.at) { line in
-                        Theme.quiet.opacity(0.18)
-                            .frame(height: 1)
-                            .overlay(alignment: .bottomTrailing) {
-                                Text(line.name).font(.caption).monospacedDigit().foregroundStyle(Theme.quiet).fixedSize().offset(y: -2)
-                            }
-                            .offset(y: tall * (1 - CGFloat(line.at) / highest))
-                    }
-                } else {
+                ForEach(lines, id: \.at) { line in
+                    Theme.quiet.opacity(0.18)
+                        .frame(height: 1)
+                        .overlay(alignment: .bottomTrailing) {
+                            Text(line.name).font(.caption).monospacedDigit().foregroundStyle(Theme.quiet).fixedSize().offset(y: -2)
+                        }
+                        .offset(y: tall * (1 - CGFloat(line.at) / CGFloat(highest)))
+                        .transition(.opacity)
+                }
+                .opacity(period.empty.isEmpty ? 1 : 0)
+                .accessibilityHidden(true)
+                if !period.empty.isEmpty {
                     Text(period.empty)
                         .foregroundStyle(Theme.quiet)
                         .multilineTextAlignment(.center)
                         .frame(width: box.size.width, height: tall)
                 }
                 Theme.quiet.opacity(0.55).frame(height: 1).offset(y: tall)
-                HStack(alignment: .top, spacing: 0) {
-                    ForEach(Array(period.bars.enumerated()), id: \.offset) { index, bar in
-                        column(bar, index, wide: wide, tall: tall, share: CGFloat(bar.value ?? 0) / highest)
-                    }
-                }
+                Bars(past: past, metric: metric, timeline: timeline, today: today, last: timeline.index(of: period.window) + period.bars.count - 1, highest: highest, wide: wide, tall: tall, names: names, start: $start, picked: $picked, isMoving: $isMoving, open: open)
+                    .frame(width: box.size.width - gutter)
+                    .id(wide)
             }
-            .contentShape(Rectangle())
-            .gesture(touch(wide: wide))
-            // iOS can take a touch away without ending it.
-            .onChange(of: isTouching) { if !isTouching { touchedAt = nil } }
+            .overlay(alignment: .topLeading) {
+                if let picked { callout(picked, x: (CGFloat(picked - start) + 0.5) * wide, tall: tall, highest: highest, across: box.size.width) }
+            }
+        }
+        .onChange(of: period.lines) { _, now in
+            // Room for a taller bar at once, but only come down again when it all rests.
+            if !isMoving || (now.last?.at ?? 0) > highest { fit(now) }
+        }
+        .onChange(of: isMoving) {
+            guard !isMoving else { return }
+            fit(period.lines)
+            settle()
         }
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Chart")
     }
 
-    private func column(_ bar: Period.Bar, _ index: Int, wide: CGFloat, tall: CGFloat, share: CGFloat) -> some View {
-        let isPicked = picked == index
-        let width = min(wide * (period.bars.count > 12 ? 0.72 : 0.66), 44)
-        return ZStack(alignment: .top) {
+    private func fit(_ next: [Period.Line]) { withAnimation(.snappy(duration: 0.35)) { lines = next } }
+
+    /// Its words sit where the headline was, on a thin line up from the bar.
+    private func callout(_ index: Int, x: CGFloat, tall: CGFloat, highest: Int, across: CGFloat) -> some View {
+        let bar = past.filled(timeline.bar(index), metric, today)
+        let top = tall * (1 - min(1, CGFloat(bar.value ?? 0) / CGFloat(highest)))
+        return ZStack(alignment: .bottomLeading) {
+            Callout(bar: bar, today: today) { open(bar) }
+                .fixedSize()
+                .alignmentGuide(.leading) { -min(max(x - $0.width / 2, 0), max(0, across - $0.width)) }
+        }
+        .frame(width: across, height: 0, alignment: .bottomLeading)
+        .offset(y: -14)
+        .background(alignment: .topLeading) {
+            Theme.blue.opacity(0.7).frame(width: 1.5, height: max(0, top + 14)).offset(x: x - 0.75, y: -14).allowsHitTesting(false)
+        }
+        .transition(.opacity)
+    }
+}
+
+/// The bars themselves. Only the ones on screen and a screen to each side are there.
+private struct Bars: View {
+    let past: Past
+    let metric: Period.Metric
+    let timeline: Timeline
+    let today: Day
+    /// The last one that counts, because some months are shorter than the screen.
+    let last: Int
+    let highest: Int
+    let wide: CGFloat, tall: CGFloat, names: CGFloat
+    @Binding var start: Int
+    @Binding var picked: Int?
+    @Binding var isMoving: Bool
+    let open: (Period.Bar) -> Void
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var position: ScrollPosition
+    /// The first ones grow. The ones that slide in are already there.
+    @State private var grows = true
+
+    init(past: Past, metric: Period.Metric, timeline: Timeline, today: Day, last: Int, highest: Int, wide: CGFloat, tall: CGFloat, names: CGFloat, start: Binding<Int>, picked: Binding<Int?>, isMoving: Binding<Bool>, open: @escaping (Period.Bar) -> Void) {
+        self.past = past
+        self.metric = metric
+        self.timeline = timeline
+        self.today = today
+        self.last = last
+        self.highest = highest
+        self.wide = wide
+        self.tall = tall
+        self.names = names
+        self.open = open
+        _start = start
+        _picked = picked
+        _isMoving = isMoving
+        _position = State(initialValue: ScrollPosition(x: CGFloat(start.wrappedValue) * wide))
+    }
+
+    var body: some View {
+        let shown = Timeline.shown(timeline.length)
+        ScrollView(.horizontal) {
+            ZStack(alignment: .topLeading) {
+                ForEach(max(0, start - shown)..<min(timeline.count, start + 2 * shown), id: \.self) { index in
+                    let bar = past.filled(timeline.bar(index), metric, today)
+                    Column(
+                        bar: bar, wide: wide, tall: tall, names: names,
+                        share: min(1, CGFloat(bar.value ?? 0) / CGFloat(highest)),
+                        isNamed: index >= start && index < start + shown,
+                        isPicked: picked == index,
+                        isFaint: picked.map { $0 != index } ?? (index > last && index < start + shown),
+                        delay: grows && !reduceMotion && index >= start && index < start + shown ? Double(index - start) / Double(shown) * 0.2 : nil,
+                        open: open
+                    )
+                    .equatable()
+                    .offset(x: CGFloat(index) * wide)
+                }
+            }
+            .frame(width: CGFloat(timeline.count) * wide, height: tall + names, alignment: .topLeading)
+            .contentShape(Rectangle())
+            .onTapGesture { read(at: $0.x, isTap: true) }
+            .gesture(Hold { read(at: $0, isTap: false) })
+        }
+        .scrollPosition($position)
+        .scrollTargetBehavior(Rest(timeline: timeline, wide: wide))
+        .scrollIndicators(.hidden)
+        .scrollClipDisabled()
+        // Only a name may run on a little at the right.
+        .mask {
+            VStack(spacing: 0) {
+                Rectangle().frame(height: tall)
+                Rectangle().padding(.trailing, -16)
+            }
+        }
+        .onScrollGeometryChange(for: Int.self) { Int((($0.contentOffset.x + $0.contentInsets.leading) / wide).rounded()) } action: { _, now in
+            start = min(max(now, 0), timeline.end)
+        }
+        .onScrollPhaseChange { _, phase in
+            if phase == .interacting {
+                grows = false
+                picked = nil
+            }
+            isMoving = phase.isScrolling
+        }
+    }
+
+    private func read(at x: CGFloat, isTap: Bool) {
+        let index = min(max(Int(x / wide), 0), timeline.count - 1)
+        let hasValue = past.filled(timeline.bar(index), metric, today).value != nil
+        if isTap {
+            picked = hasValue && picked != index ? index : nil
+        } else if hasValue, index >= start, index < start + Timeline.shown(timeline.length) {
+            picked = index
+        }
+    }
+}
+
+/// Where the bars come to rest. A flick goes to the next day, week or month. Dragged slowly,
+/// they stay where they're left, unless that's almost where one starts.
+private struct Rest: ScrollTargetBehavior {
+    let timeline: Timeline
+    let wide: CGFloat
+
+    func updateTarget(_ target: inout ScrollTarget, context: TargetContext) {
+        let shown = Timeline.shown(timeline.length)
+        let from = Int((context.originalTarget.rect.minX / wide).rounded())
+        var index = Int((target.rect.minX / wide).rounded())
+        let isFlick = abs(context.velocity.dx) > 0.35
+        if isFlick, let next = timeline.edge(from: from, isOn: context.velocity.dx > 0) {
+            index = next
+        } else if let edge = timeline.edge(near: index), abs(edge - index) * 12 <= shown {
+            index = edge
+        }
+        target.rect.origin.x = CGFloat(min(max(index, 0), timeline.end)) * wide
+    }
+}
+
+/// Holding a finger down, then sliding it. Apple's own recognizer leaves swipes to the bars.
+private struct Hold: UIGestureRecognizerRepresentable {
+    let at: (CGFloat) -> Void
+
+    func makeUIGestureRecognizer(context: Context) -> UILongPressGestureRecognizer {
+        let hold = UILongPressGestureRecognizer()
+        hold.minimumPressDuration = 0.25
+        return hold
+    }
+    func handleUIGestureRecognizerAction(_ hold: UILongPressGestureRecognizer, context: Context) {
+        if hold.state == .began || hold.state == .changed { at(context.converter.localLocation.x) }
+    }
+}
+
+/// A bar and its name.
+private struct Column: View, Equatable {
+    let bar: Period.Bar
+    let wide: CGFloat, tall: CGFloat, names: CGFloat
+    /// How high, from 0 to 1.
+    let share: CGFloat
+    let isNamed: Bool, isPicked: Bool, isFaint: Bool
+    let delay: Double?
+    let open: (Period.Bar) -> Void
+
+    static func == (a: Column, b: Column) -> Bool {
+        a.bar == b.bar && a.wide == b.wide && a.tall == b.tall && a.share == b.share && a.isNamed == b.isNamed && a.isPicked == b.isPicked && a.isFaint == b.isFaint
+    }
+
+    var body: some View {
+        let isNarrow = Timeline.shown(bar.length) > 12
+        ZStack(alignment: .topLeading) {
             if bar.value != nil {
-                BarShape(tall: tall, share: share, width: width, delay: reduceMotion ? nil : Double(index) / Double(period.bars.count) * 0.2)
-                    .id(isGrown)
-                    .opacity(picked == nil || isPicked ? 1 : 0.42)
+                BarShape(tall: tall, share: share, width: min(wide * (isNarrow ? 0.72 : 0.66), 44), delay: delay)
+                    .frame(width: wide)
+                    .opacity(isFaint ? 0.42 : 1)
                     .brightness(isPicked ? 0.12 : 0)
             }
             Text(bar.tick)
                 .font(.caption)
                 .fontWeight(isPicked ? .bold : .regular)
                 .fixedSize()
-                // The first of many narrow bars starts at the edge, so its name does too.
-                .frame(width: wide, height: names, alignment: index == 0 && period.bars.count > 12 ? .leading : .center)
+                // Many narrow bars share a name, so it starts where they do.
+                .frame(width: wide, height: names, alignment: isNarrow ? .leading : .center)
                 .offset(y: tall)
+                // Never half a name at the edge.
+                .opacity(isNamed ? 1 : 0)
+                .animation(.easeOut(duration: 0.15), value: isNamed)
         }
-        .frame(width: wide, height: tall + names, alignment: .top)
+        .frame(width: wide, height: tall + names, alignment: .topLeading)
         .accessibilityElement()
         .accessibilityLabel(bar.name)
-        .accessibilityValue(bar.value == nil ? "Nothing" : "\(bar.figure) \(bar.unit)")
-        .accessibilityAddTraits(bar.into != nil && bar.value != nil ? .isButton : [])
-        .accessibilityAction { if bar.value != nil { open(bar) } }
+        .accessibilityValue("\(bar.figure) \(bar.unit)")
+        .accessibilityAddTraits(bar.into != nil ? .isButton : [])
+        .accessibilityAction { open(bar) }
         .accessibilityHidden(bar.value == nil)
-    }
-
-    /// Sliding reads the bars, and the last one stays, with a button to open it. Tapping a
-    /// wide bar opens it. Narrow ones are easy to miss, so those take a second tap.
-    private func touch(wide: CGFloat) -> some Gesture {
-        DragGesture(minimumDistance: 0)
-            .updating($isTouching) { _, state, _ in state = true }
-            .onChanged { finger in
-                if touchedAt == nil {
-                    touchedAt = finger.time
-                    before = picked
-                }
-                let index = min(max(Int(finger.location.x / wide), 0), period.bars.count - 1)
-                let next = period.bars[index].value == nil ? nil : index
-                if next != picked { picked = next }
-            }
-            .onEnded { finger in
-                let isTap = finger.time.timeIntervalSince(touchedAt ?? finger.time) < 0.3 && abs(finger.translation.width) < 10
-                touchedAt = nil
-                guard isTap, let index = picked, period.bars.indices.contains(index) else { return }
-                let isSame = before == index
-                if period.bars[index].into != nil, wide >= 22 || isSame {
-                    open(period.bars[index])
-                } else if isSame {
-                    picked = nil
-                }
-            }
     }
 }
 
@@ -521,9 +704,4 @@ private struct BarShape: View {
             withAnimation(.timingCurve(0.16, 1, 0.3, 1, duration: 0.62).delay(delay)) { isUp = true }
         }
     }
-}
-
-private extension Binding {
-    /// Runs something instead of only storing the value.
-    func onSet(_ run: @escaping (Value) -> Void) -> Binding { Binding(get: { wrappedValue }, set: run) }
 }
