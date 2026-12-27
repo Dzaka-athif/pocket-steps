@@ -16,3 +16,6 @@ TASTE.md
 .playwright-mcp/
 # Keys and tokens
 .env*
+# Supabase link details
+supabase/.temp/
+supabase/.branches/
