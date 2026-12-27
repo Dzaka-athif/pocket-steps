@@ -8,6 +8,7 @@ const isDay = (text) => typeof text === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(t
 // A year, with room to spare.
 const MAX_DAYS = 400;
 const MAX_WORKOUTS = 1000;
+const MAX_WALKS = 4000;
 
 export function parseMessage(line) {
   let m;
@@ -41,15 +42,19 @@ function parseHistory(m) {
   const days = Object.entries(m.days ?? {});
   const hours = Object.entries(m.hours ?? {}); // steps in each hour of a day
   const workouts = m.workouts ?? null; // the phone leaves them out when it can't read them
+  const walks = m.walks ?? []; // the ones counted by Pocket Steps
   if (!isCount(m.seq) || days.length > MAX_DAYS || !days.every(([day, steps]) => isDay(day) && isCount(steps))) return null;
   if (hours.length > MAX_DAYS || !hours.every(([day, counts]) => isDay(day) && isDayOfHours(counts))) return null;
   if (workouts !== null && !(Array.isArray(workouts) && workouts.length <= MAX_WORKOUTS && workouts.every(isWorkout))) return null;
+  if (!Array.isArray(walks) || walks.length > MAX_WALKS || !walks.every((w) => isWorkout(w) && isCount(w.steps))) return null;
   return {
     type: 'history',
     seq: m.seq,
+    id: typeof m.id === 'string' ? m.id.slice(0, 64) : null,
     days: Object.fromEntries(days.map(([day, steps]) => [day, Math.round(steps)])),
     hours: Object.fromEntries(hours.map(([day, counts]) => [day, counts.map(Math.round)])),
     workouts: workouts && workouts.map(({ kind, start, seconds }) => ({ kind, start, seconds })),
+    walks: walks.map(({ start, seconds, steps }) => ({ start, seconds, steps: Math.round(steps) })),
   };
 }
 const isDayOfHours = (counts) => Array.isArray(counts) && counts.length === 24 && counts.every(isCount);

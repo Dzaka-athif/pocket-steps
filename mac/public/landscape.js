@@ -1,7 +1,7 @@
 // The landscape. You move forward over it as you walk, each step lands on it,
 // and the pointer can press, pull and strike it. The hills grow with the walk.
 
-import { createGround } from '/ground.js';
+import { createGround } from './ground.js';
 
 const ROWS = 70;
 const ROW_GAP = 0.43; // ground units between lines

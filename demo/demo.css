@@ -1,5 +1,7 @@
 /* Only for the online demo. */
 .note { margin-inline-start: 0.5rem; color: var(--quiet); }
+a.note { color: var(--blue); text-decoration: none; pointer-events: auto; }
+a.note:hover { text-decoration: underline; }
 /* There is no iPhone to pair with here. */
 #pair { display: none; }
 /* The label must stay, even where the real page drops its name to save room. */

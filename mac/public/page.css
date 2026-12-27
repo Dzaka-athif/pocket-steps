@@ -40,7 +40,7 @@ body {
 }
 body:has(.stale) .sky { opacity: 0.35; }
 /* A little grain, or the dark blues show up as stripes. */
-.sky::before { content: ''; background: url('/grain.svg') 0 0 / 128px; }
+.sky::before { content: ''; background: url('./grain.svg') 0 0 / 128px; }
 /* A wave has reached the horizon. */
 .sky::after { content: ''; opacity: 0; background: radial-gradient(70vmax 34svh at 50% var(--horizon), color-mix(in srgb, #ffd2b0 calc(var(--dawn) * 100%), #a9bcff), rgb(120 140 255 / 0.25) 40%, transparent 85%); }
 
@@ -103,7 +103,10 @@ h1 { font-weight: 700; text-wrap: balance; }
 .waiting h1 { font-size: clamp(2.25rem, 7vw, 5.5rem); line-height: 1; letter-spacing: -0.04em; }
 .waiting p { max-width: 42rem; text-wrap: pretty; margin-top: 1.25rem; font-size: 1.25rem; }
 .waiting .connected { margin-top: 0.75rem; color: var(--quiet); }
-.waiting button { margin-top: 1.25rem; }
+.waiting button, .waiting a { margin-top: 1.25rem; }
+.waiting a { display: block; width: fit-content; padding: 0.5rem 0; color: var(--blue); text-decoration: none; }
+.waiting a:hover { text-decoration: underline; }
+.waiting a[hidden] { display: none; }
 .waiting:has(.code:not([hidden])) h1 { font-size: clamp(2.25rem, 5vw, 4.5rem); }
 /* Codes only scan well dark on light. */
 .code { flex: none; width: min(20rem, 100%, 60svh); border-radius: 0.75rem; background: #fbfbfb; fill: #1342ff; shape-rendering: crispEdges; }

@@ -1,8 +1,8 @@
 // The small window that stays on top of everything, so the count is in view while
 // you work. Chrome, Edge and Firefox can do this. Browsers only open one on a click.
 
-import { createDigits } from '/digits.js';
-import { createLandscape } from '/landscape.js';
+import { createDigits } from './digits.js';
+import { createLandscape } from './landscape.js';
 
 // Only a page of its own can open one, not a page shown inside another.
 export const canFloat = 'documentPictureInPicture' in window && window.top === window;

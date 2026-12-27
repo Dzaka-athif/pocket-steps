@@ -1,13 +1,13 @@
-import { startBoard } from '/board.js';
-import { createDigits } from '/digits.js';
-import { canFloat, openFloat } from '/float.js';
-import { startHistory } from '/history.js';
-import { createLandscape } from '/landscape.js';
-import { qrPath, qrRows } from '/qr.js';
-import { onView, viewNow } from '/views.js';
+import { startBoard } from './board.js';
+import { createDigits } from './digits.js';
+import { canFloat, openFloat } from './float.js';
+import { startHistory } from './history.js';
+import { createLandscape } from './landscape.js';
+import { qrPath, qrRows } from './qr.js';
+import { cancelPairing, hasDemo, lateMs, listen, startPairing, words as place } from './source.js';
+import { onView, viewNow } from './views.js';
 
 const $ = (id) => document.getElementById(id);
-const LATE_MS = 6000; // the phone sends something every 2 seconds
 const STILL_MS = 6000; // steps arrive about every 2.6 seconds while walking
 const NO_STEPS_MS = 30_000; // from here on, say how long it has been
 const USUAL_PACE = 1.7; // steps per second, until the phone reports one
@@ -72,7 +72,7 @@ const since = (ms) => {
   return minutes < 24 * 60 ? relative.format(-Math.floor(minutes / 60), 'hour') : relative.format(-Math.floor(minutes / 1440), 'day');
 };
 // Loaded up front, because it's needed just when the server has stopped.
-let lostIcon = '/icon-lost.svg';
+let lostIcon = './icon-lost.svg';
 fetch(lostIcon)
   .then((response) => response.text())
   .then((svg) => (lostIcon = `data:image/svg+xml,${encodeURIComponent(svg)}`))
@@ -84,7 +84,7 @@ const isToday = (time) => new Date(time).toDateString() === new Date().toDateStr
 function announce(title, status, isBroken = false) {
   if (document.title !== title) document.title = title;
   set('status', status);
-  const icon = isBroken ? lostIcon : '/icon.svg';
+  const icon = isBroken ? lostIcon : './icon.svg';
   if ($('icon').getAttribute('href') !== icon) $('icon').setAttribute('href', icon);
 }
 
@@ -116,9 +116,7 @@ function renderWaiting(isPairing) {
   let title, help;
   if (isPairing) {
     title = 'Scan this with your iPhone';
-    help = isReplacing
-      ? 'It needs the Pocket Steps app, and the same Wi‑Fi as this Mac. Point its Camera at the code, then tap Pocket Steps. This replaces any iPhone paired before.'
-      : 'It needs the Pocket Steps app, and the same Wi‑Fi as this Mac. Point its Camera at the code, then tap Pocket Steps.';
+    help = isReplacing ? `${place.scanHelp} This replaces any iPhone paired before.` : place.scanHelp;
   } else if (state.phoneConnected) {
     title = 'Tap Start walk on your iPhone';
     help = 'Then lock it and put it in your pocket. If you lock it first, iOS pauses the app.';
@@ -127,7 +125,7 @@ function renderWaiting(isPairing) {
     help = 'Open Pocket Steps, tap Start walk, then lock your phone.';
   } else {
     title = 'Open Pocket Steps on your iPhone';
-    help = 'It connects by itself when it’s on the same Wi‑Fi as this Mac.';
+    help = place.openHelp;
   }
   set('waiting-title', title);
   set('waiting-help', help);
@@ -135,6 +133,7 @@ function renderWaiting(isPairing) {
   $('show-code').hidden = isPairing || state.phoneConnected;
   const wasHidden = $('cancel').hidden;
   $('cancel').hidden = !isReplacing;
+  $('see-demo').hidden = !hasDemo || !isPairing || isReplacing;
   if (isReplacing && wasHidden) $('cancel').focus();
   showCode(isPairing ? state.pairingLink : null);
   small?.show({ number: '', words: isPairing ? 'Pair your iPhone in the Pocket Steps tab' : title });
@@ -144,7 +143,7 @@ function renderWaiting(isPairing) {
 function renderWalk(walk, now) {
   const silent = now - walk.lastMessageAt;
   const sinceSteps = walk.lastStepAt === null ? null : now - walk.lastStepAt;
-  const isLost = !serverUp || (!walk.ended && silent > LATE_MS);
+  const isLost = !serverUp || (!walk.ended && silent > lateMs);
   const isMoving = !isLost && !walk.ended && sinceSteps !== null && sinceSteps < STILL_MS;
   const steps = number.format(walk.steps);
 
@@ -176,7 +175,7 @@ function renderWalk(walk, now) {
       `for ${clock(silent)}`,
     );
   }
-  if (isLost) announce(`No signal · ${steps} steps`, serverUp ? 'No word from your iPhone' : 'Stopped on this Mac', true);
+  if (isLost) announce(`No signal · ${steps} steps`, serverUp ? 'No word from your iPhone' : place.lost, true);
   else if (walk.ended) announce(`Finished · ${steps} steps`, 'Walk finished');
   else if (isStalled) announce(`Still · ${steps} steps`, 'No new steps');
   else announce(`${steps} steps`, 'Live');
@@ -193,7 +192,7 @@ function renderWalk(walk, now) {
   set('pace', perMinute ? number.format(Math.round(perMinute)) : '–');
 
   let words = isMoving ? 'Live' : 'No new steps';
-  if (isLost) words = serverUp ? `No signal for ${clock(silent)}` : 'Stopped on this Mac';
+  if (isLost) words = serverUp ? `No signal for ${clock(silent)}` : place.lost;
   else if (walk.ended) words = 'Walk finished';
   else if (sinceSteps === null) words = 'Waiting for your first steps';
   else if (isStalled) words = `No new steps for ${clock(sinceSteps)}`;
@@ -243,14 +242,14 @@ function render() {
   $('float').hidden = !canFloat || (!small && $('options').hidden);
   $('waiting').hidden = showsWalk || !state || !serverUp || view !== 'walk';
 
-  showProblem(serverUp || !state ? null : 'Stopped on this Mac', 'Double-click “Start Pocket Steps” on this Mac to reconnect.');
+  showProblem(serverUp || !state ? null : place.lost, place.lostHelp);
   if (!showsWalk) land.setBroken(!serverUp && Boolean(state));
   if (showsWalk) renderWalk(walk, Date.now());
   else if (state && serverUp) renderWaiting(isPairing);
   else if (state) {
     land.setPace(0);
-    announce('Stopped · Pocket Steps', 'Stopped on this Mac', true);
-    small?.show({ number: '', words: 'Stopped on this Mac', isStale: true });
+    announce(`${place.lost} · Pocket Steps`, place.lost, true);
+    small?.show({ number: '', words: place.lost, isStale: true });
   }
 }
 
@@ -262,36 +261,36 @@ onView(() => {
 });
 startHistory(showIn('history'));
 startBoard(showIn('leaderboard'));
-const events = new EventSource('/events');
-events.onopen = () => {
+function up() {
   serverUp = true;
   render();
-};
-events.onerror = () => {
+}
+function down() {
   serverUp = false;
   phoneSeen = false;
   render();
-};
-events.onmessage = (event) => {
-  state = JSON.parse(event.data);
+}
+function hear(now) {
+  state = now;
   // The code is gone once it's used or runs out.
   if (isReplacing && hasNewCode && !state.pairingLink) isReplacing = false;
   hasNewCode = isReplacing && Boolean(state.pairingLink);
   render();
-  const now = { id: state.walk?.id, steps: state.walk?.steps, ended: state.walk?.ended, phone: state.phoneConnected };
+  const next = { id: state.walk?.id, steps: state.walk?.steps, ended: state.walk?.ended, phone: state.phoneConnected };
   if (previous) {
-    const isSameWalk = now.id && now.id === previous.id;
+    const isSameWalk = next.id && next.id === previous.id;
     // One big wave for every thousand steps, when a phone connects, and when a walk ends.
-    const isMilestone = isSameWalk && Math.floor(now.steps / 1000) > Math.floor(previous.steps / 1000);
-    if (isMilestone || (isSameWalk && now.ended && !previous.ended) || (!now.id && now.phone && !previous.phone)) land.ring();
+    const isMilestone = isSameWalk && Math.floor(next.steps / 1000) > Math.floor(previous.steps / 1000);
+    if (isMilestone || (isSameWalk && next.ended && !previous.ended) || (!next.id && next.phone && !previous.phone)) land.ring();
   }
-  previous = now;
-};
+  previous = next;
+}
+set('privacy', place.privacy);
+listen({ onUp: up, onDown: down, onState: hear });
 setInterval(render, 500);
 
 async function showNewCode() {
-  const response = await fetch('/pair', { method: 'POST' }).catch(() => null);
-  if (!response?.ok) return;
+  if (!(await startPairing())) return;
   $('panel').hidePopover();
   isReplacing = true;
   hasNewCode = Boolean(state?.pairingLink);
@@ -300,7 +299,7 @@ async function showNewCode() {
 $('pair').addEventListener('click', showNewCode);
 $('show-code').addEventListener('click', showNewCode);
 $('cancel').addEventListener('click', () => {
-  fetch('/pair/cancel', { method: 'POST' }).catch(() => {});
+  cancelPairing();
   isReplacing = false;
   render();
   $('options').focus();

@@ -7,8 +7,9 @@ xcuserdata/
 DerivedData/
 build/
 *.xcuserstate
-# The built online demo
+# The built website
 demo/dist/
+web/dist/
 .vercel/
 # Private design notes
 TASTE.md

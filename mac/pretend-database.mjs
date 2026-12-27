@@ -124,3 +124,27 @@ export async function startPretendDatabase({ people = PEOPLE } = {}) {
     },
   };
 }
+
+/** Walks a little more in summer than in winter, with the odd big day. */
+export function pretendYear() {
+  const kinds = ['Run', 'Strength training', 'Walk', 'Cycling', 'Yoga'];
+  const days = {};
+  const hours = {};
+  const workouts = [];
+  // How busy each hour usually is, with a walk before work and another after it.
+  const shape = [0, 0, 0, 0, 0, 1, 4, 14, 9, 5, 5, 6, 9, 6, 4, 5, 7, 12, 19, 13, 6, 3, 2, 0];
+  for (let ago = 0; ago <= 365; ago++) {
+    const season = 1 + 0.35 * Math.sin((ago / 365) * 2 * Math.PI);
+    const total = ago ? (4200 + ((ago * 2711) % 7000)) * season * (ago % 37 ? 1 : 2.1) : 3120;
+    const now = ago ? 24 : new Date().getHours() + 1;
+    const weights = shape.map((n, hour) => (hour < now ? n * (0.4 + ((ago * 7 + hour * 13) % 12) / 9) : 0));
+    const whole = weights.reduce((a, b) => a + b, 0) || 1;
+    hours[dateHere(ago)] = weights.map((n) => Math.round((n / whole) * total));
+    days[dateHere(ago)] = hours[dateHere(ago)].reduce((a, b) => a + b, 0);
+    if (ago % 4 === 1) {
+      const start = new Date(Date.now() - ago * 86_400_000).setHours(7 + (ago % 11), (ago * 7) % 60, 0, 0);
+      workouts.push({ kind: kinds[ago % 5], start, seconds: 1200 + ((ago * 977) % 3600) });
+    }
+  }
+  return { days, hours, workouts };
+}

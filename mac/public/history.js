@@ -1,9 +1,10 @@
 // The history view: a day, week, month, half year or year of steps or workouts, standing
 // on the horizon. Point at a bar to read it, click it to go into it.
-// The sums are in periods.js, and everything comes from this Mac's own files.
+// The sums are in periods.js, and everything stays on this computer.
 
-import { dateOf, periodOf, spanOf, step } from '/periods.js';
-import { onView, viewNow } from '/views.js';
+import { dateOf, periodOf, spanOf, step } from './periods.js';
+import { readHistory } from './source.js';
+import { onView, viewNow } from './views.js';
 
 const $ = (id) => document.getElementById(id);
 const REFRESH_MS = 10_000;
@@ -225,7 +226,7 @@ function render(isNew = false) {
 }
 
 async function refresh() {
-  const answer = await fetch('/history').then((response) => (response.ok ? response.json() : null)).catch(() => null);
+  const answer = await readHistory();
   set('history-problem', answer ? '' : history ? 'Couldn’t update this. It may be out of date.' : 'Couldn’t read your history. Trying again…');
   const isFirst = !history;
   if (answer) history = answer;

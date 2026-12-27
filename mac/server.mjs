@@ -218,6 +218,7 @@ export async function startServer({
     '/periods.js': ['periods.js', 'text/javascript; charset=utf-8'],
     '/history.js': ['history.js', 'text/javascript; charset=utf-8'],
     '/float.js': ['float.js', 'text/javascript; charset=utf-8'],
+    '/source.js': ['source.js', 'text/javascript; charset=utf-8'],
     '/qr.js': ['qr.js', 'text/javascript; charset=utf-8'],
     '/icon.svg': ['icon.svg', 'image/svg+xml'],
     '/icon-lost.svg': ['icon-lost.svg', 'image/svg+xml'],

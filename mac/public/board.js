@@ -1,6 +1,7 @@
-import { onView, viewNow } from '/views.js';
+// The leaderboard view.
 
-// The leaderboard view. Talks only to this Mac's server, which talks to the database.
+import { changeBoard, readBoard, words } from './source.js';
+import { onView, viewNow } from './views.js';
 
 const $ = (id) => document.getElementById(id);
 const REFRESH_MS = 10_000; // as often as walks are sent
@@ -27,20 +28,11 @@ const say = (problem) => {
   set('board-problem', isInPanel ? '' : problem);
 };
 
-/** Asks this Mac's server. Throws a message to show. */
-async function ask(path, body) {
-  const response = await fetch(`/leaderboard${path}`, body && { method: 'POST', body: JSON.stringify(body) }).catch(() => null);
-  if (!response) throw new Error('Pocket Steps has stopped on this Mac.');
-  const answer = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(answer.error ?? 'Something went wrong. Try again.');
-  return answer;
-}
-
 async function refresh() {
   const turn = ++asked;
   const board = `${group} ${period}`;
   try {
-    const answer = await ask(`?${new URLSearchParams({ period, ...(group && { group }) })}`);
+    const answer = await readBoard({ period, group });
     if (turn !== asked) return;
     shown = answer;
     shownBoard = board;
@@ -142,12 +134,12 @@ function render() {
 }
 
 /** Runs something the person asked for, one at a time, and says if it didn't work. */
-async function act(form, path, body, after = () => {}) {
+async function act(form, action, body, after = () => {}) {
   const buttons = form.querySelectorAll('button');
   for (const button of buttons) button.disabled = true;
   say('');
   try {
-    after(await ask(path, body));
+    after(await changeBoard(action, body));
     await refresh();
     return true;
   } catch (error) {
@@ -169,22 +161,22 @@ const open = (answer) => {
 };
 
 onSubmit('join', async (form) => {
-  if (await act(form, '/join', { nickname: $('nickname').value })) focusBoard();
+  if (await act(form, 'join', { nickname: $('nickname').value })) focusBoard();
 });
-onSubmit('rename', (form) => act(form, '/join', { nickname: $('rename-to').value }));
+onSubmit('rename', (form) => act(form, 'join', { nickname: $('rename-to').value }));
 onSubmit('make', async (form) => {
-  if (!(await act(form, '/create-group', { name: $('group-name').value }, open))) return;
+  if (!(await act(form, 'create-group', { name: $('group-name').value }, open))) return;
   form.reset();
   $('board').hidePopover();
   $('copy-invite').focus();
 });
 onSubmit('enter', async (form) => {
-  if (!(await act(form, '/join-group', { invite: $('code-given').value }, open))) return;
+  if (!(await act(form, 'join-group', { invite: $('code-given').value }, open))) return;
   form.reset();
   $('board').hidePopover();
 });
 $('global').addEventListener('change', async () => {
-  if (!(await act($('global-field'), '/global', { isOn: $('global').checked }))) $('global').checked = shown.me.isGlobal;
+  if (!(await act($('global-field'), 'global', { isOn: $('global').checked }))) $('global').checked = shown.me.isGlobal;
 });
 $('which').addEventListener('change', () => {
   group = $('which').value;
@@ -198,7 +190,7 @@ for (const choice of document.querySelectorAll('[name=period]')) {
 }
 // A code alone means nothing to someone who has never seen the app.
 const invitation = ({ name, invite }) =>
-  `Walk with me in “${name}” on Pocket Steps. Get it from https://github.com/Dzaka-athif/pocket-steps, then open Leaderboard, Groups and settings, and join with this code: ${invite}`;
+  `Walk with me in “${name}” on Pocket Steps. Get it from ${words.getIt}, then open Leaderboard, Groups and settings, and join with this code: ${invite}`;
 for (const id of ['copy', 'copy-invite']) {
   const label = $(id).textContent;
   $(id).addEventListener('click', async () => {
@@ -230,13 +222,13 @@ function confirmFirst(id, question, run) {
   button.addEventListener('blur', calm);
 }
 confirmFirst('leave', 'Leave this group? Click again', async (form) => {
-  if (await act(form, '/leave-group', { group }, () => (group = ''))) {
+  if (await act(form, 'leave-group', { group }, () => (group = ''))) {
     $('board').hidePopover();
     focusBoard();
   }
 });
 confirmFirst('delete', 'Delete all your steps here for good? Click again', async (form) => {
-  const isDone = await act(form, '/delete', {}, () => {
+  const isDone = await act(form, 'delete', {}, () => {
     group = '';
     $('board').hidePopover();
   });

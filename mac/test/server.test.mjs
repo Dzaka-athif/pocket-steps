@@ -68,7 +68,7 @@ test('rejects malformed messages', () => {
   assert.equal(parseMessage(JSON.stringify(message({ steps: '5' }))), null);
   const past = (over) => parseMessage(JSON.stringify({ type: 'history', seq: 1, days: { '2026-12-26': 5000.4 }, ...over }));
   const run = { kind: 'Run', start: 1000, seconds: 60 };
-  assert.deepEqual(past({}), { type: 'history', seq: 1, days: { '2026-12-26': 5000 }, hours: {}, workouts: null });
+  assert.deepEqual(past({}), { type: 'history', seq: 1, id: null, days: { '2026-12-26': 5000 }, hours: {}, workouts: null, walks: [] });
   assert.deepEqual(past({ workouts: [{ ...run, extra: 1 }] }).workouts, [run]);
   assert.equal(past({ days: { yesterday: 1 } }), null);
   assert.equal(past({ days: { '2026-12-26': -1 } }), null);
@@ -76,6 +76,8 @@ test('rejects malformed messages', () => {
   assert.equal(past({ workouts: [{ ...run, kind: 'x'.repeat(41) }] }), null);
   assert.equal(past({ workouts: [{ ...run, seconds: '60' }] }), null);
   assert.equal(past({ workouts: {} }), null);
+  assert.deepEqual(past({ walks: [{ ...run, steps: 90.2 }] }).walks, [{ start: 1000, seconds: 60, steps: 90 }]);
+  assert.equal(past({ walks: [run] }), null);
   const hours = Array(24).fill(1);
   assert.deepEqual(past({ hours: { '2026-12-26': hours } }).hours, { '2026-12-26': hours });
   assert.equal(past({ hours: { '2026-12-26': [1, 2] } }), null);
