@@ -2,8 +2,8 @@
 --
 -- What each person can see:
 --   their own walks, in full;
---   for everyone on a board: nickname, steps this week, steps in total, and, while
---   they're walking, the steps of that walk. Never past walks, or when they were.
+--   for everyone on a board: nickname, steps today, this week and in total, and,
+--   while they're walking, the steps of that walk. Never past walks, or when they were.
 -- Everyone is on the global board unless they turn it off, so the app has to say
 -- so when they pick a nickname.
 -- Nobody writes to these tables directly. Every change goes through a function
@@ -14,6 +14,8 @@ create table public.people (
   nickname text not null check (char_length(nickname) between 1 and 24 and nickname = btrim(nickname)),
   -- Whether they show up on the global board. Groups are separate.
   is_global boolean not null default true,
+  -- Their day and week start at midnight where they are.
+  time_zone text not null,
   created_at timestamptz not null default now()
 );
 -- Nobody can pass as someone else on a board.
@@ -24,8 +26,6 @@ create table public.groups (
   name text not null check (char_length(name) between 1 and 40 and name = btrim(name)),
   -- Goes in the invite link. Long enough that nobody can guess one.
   invite text not null unique default encode(extensions.gen_random_bytes(12), 'hex'),
-  -- Decides when Monday starts, so everyone's week restarts together.
-  time_zone text not null,
   created_at timestamptz not null default now()
 );
 
@@ -74,14 +74,17 @@ begin
   return auth.uid();
 end $$;
 
-create function public.set_nickname(nickname text) returns void
+create function public.set_profile(nickname text, time_zone text) returns void
 language plpgsql security definer set search_path = '' as $$
 begin
   if auth.uid() is null then
     raise exception 'Sign in first' using errcode = 'P0001';
   end if;
-  insert into public.people (id, nickname) values (auth.uid(), btrim(set_nickname.nickname))
-  on conflict (id) do update set nickname = excluded.nickname;
+  if not exists (select 1 from pg_catalog.pg_timezone_names z where z.name = set_profile.time_zone) then
+    raise exception 'Unknown time zone' using errcode = 'P0001';
+  end if;
+  insert into public.people (id, nickname, time_zone) values (auth.uid(), btrim(set_profile.nickname), set_profile.time_zone)
+  on conflict (id) do update set nickname = excluded.nickname, time_zone = excluded.time_zone;
 exception when unique_violation then
   raise exception 'Someone already has that nickname' using errcode = 'P0001';
 end $$;
@@ -92,19 +95,16 @@ language sql security definer set search_path = '' as $$
   update public.people p set is_global = set_global.is_global where p.id = auth.uid()
 $$;
 
-create function public.create_group(name text, time_zone text) returns table (group_id uuid, invite text)
+create function public.create_group(name text) returns table (group_id uuid, invite text)
 language plpgsql security definer set search_path = '' as $$
 declare
   person uuid := public.me();
   made public.groups;
 begin
-  if not exists (select 1 from pg_catalog.pg_timezone_names z where z.name = create_group.time_zone) then
-    raise exception 'Unknown time zone' using errcode = 'P0001';
-  end if;
   if (select count(*) from public.members m where m.person_id = person) >= 20 then
     raise exception 'You can be in 20 groups at most' using errcode = 'P0001';
   end if;
-  insert into public.groups (name, time_zone) values (btrim(create_group.name), create_group.time_zone) returning * into made;
+  insert into public.groups (name) values (btrim(create_group.name)) returning * into made;
   insert into public.members (group_id, person_id) values (made.id, person);
   return query select made.id, made.invite;
 end $$;
@@ -181,54 +181,56 @@ begin
     where w.person_id = person and w.ended_at is null and w.started_at = excluded.started_at;
 end $$;
 
-/* One row for each person. `week` restarts on Monday. `live` is the steps of the walk
-   they're on now, or null when they aren't walking. Both boards use this. */
-create function public.board(person_ids uuid[], monday timestamptz)
-returns table (person_id uuid, nickname text, live integer, week bigint, total bigint)
+/* When someone's day or week began: midnight, or Monday, where they are. */
+create function public.began(part text, time_zone text) returns timestamptz
+language sql stable set search_path = '' as $$
+  select date_trunc(began.part, now() at time zone began.time_zone) at time zone began.time_zone
+$$;
+
+/* One row for each person. `live` is the steps of the walk they're on now, or null
+   when they aren't walking. A walk counts for the day it started. Both boards use this. */
+create function public.board(person_ids uuid[])
+returns table (person_id uuid, nickname text, live integer, today bigint, week bigint, total bigint)
 language sql stable security definer set search_path = '' as $$
   select p.id, p.nickname,
     -- A phone that goes quiet for a minute isn't live any more.
     max(w.steps) filter (where w.ended_at is null and w.updated_at > now() - interval '1 minute'),
-    coalesce(sum(w.steps) filter (where w.started_at >= board.monday), 0)::bigint,
+    coalesce(sum(w.steps) filter (where w.started_at >= public.began('day', p.time_zone)), 0)::bigint,
+    coalesce(sum(w.steps) filter (where w.started_at >= public.began('week', p.time_zone)), 0)::bigint,
     coalesce(sum(w.steps), 0)::bigint
   from public.people p left join public.walks w on w.person_id = p.id
   where p.id = any (board.person_ids)
-  group by p.id, p.nickname
+  group by p.id
 $$;
 
+/* Places go by this week's steps. */
 create function public.group_board(group_id uuid)
-returns table (place bigint, nickname text, live integer, week bigint, total bigint, is_me boolean)
+returns table (place bigint, nickname text, live integer, today bigint, week bigint, total bigint, is_me boolean)
 language plpgsql stable security definer set search_path = '' as $$
-declare
-  monday timestamptz;
 begin
   -- The same answer whether the group doesn't exist or you're not in it.
-  select date_trunc('week', now() at time zone g.time_zone) at time zone g.time_zone into monday
-  from public.groups g join public.members m on m.group_id = g.id
-  where g.id = group_board.group_id and m.person_id = auth.uid();
-  if monday is null then
+  if not exists (select 1 from public.members m where m.group_id = group_board.group_id and m.person_id = auth.uid()) then
     raise exception 'You''re not in this group' using errcode = 'P0001';
   end if;
   return query
-    select rank() over (order by b.week desc), b.nickname, b.live, b.week, b.total, b.person_id = auth.uid()
-    from public.board(array(select m.person_id from public.members m where m.group_id = group_board.group_id), monday) b
+    select rank() over (order by b.week desc), b.nickname, b.live, b.today, b.week, b.total, b.person_id = auth.uid()
+    from public.board(array(select m.person_id from public.members m where m.group_id = group_board.group_id)) b
     order by 1, b.nickname;
 end $$;
 
-/* The first 100 who walked this week, and always your own place if you're on it.
-   Its week follows UTC, because the people on it are everywhere. */
+/* The first 100 who walked this week, and always your own place if you're on it. */
 create function public.global_board()
-returns table (place bigint, nickname text, live integer, week bigint, total bigint, is_me boolean)
+returns table (place bigint, nickname text, live integer, today bigint, week bigint, total bigint, is_me boolean)
 language plpgsql stable security definer set search_path = '' as $$
 declare
   person uuid := public.me();
-  monday timestamptz := date_trunc('week', now() at time zone 'UTC') at time zone 'UTC';
 begin
   return query
     with walked as (
       select w.person_id, sum(w.steps)::bigint as steps
       from public.walks w join public.people p on p.id = w.person_id
-      where w.started_at >= monday and p.is_global
+      -- The first check is only there to skip old walks quickly.
+      where w.started_at > now() - interval '8 days' and w.started_at >= public.began('week', p.time_zone) and p.is_global
       group by w.person_id
     ), placed as (
       select walked.person_id, rank() over (order by walked.steps desc) as place,
@@ -237,8 +239,8 @@ begin
     ), shown as (
       select placed.* from placed where placed.line <= 100 or placed.person_id = person
     )
-    select shown.place, b.nickname, b.live, b.week, b.total, b.person_id = person
-    from shown join public.board(array(select shown.person_id from shown), monday) b on b.person_id = shown.person_id
+    select shown.place, b.nickname, b.live, b.today, b.week, b.total, b.person_id = person
+    from shown join public.board(array(select shown.person_id from shown)) b on b.person_id = shown.person_id
     order by shown.place, b.nickname;
 end $$;
 
@@ -270,7 +272,7 @@ create trigger clear_empty_group after delete on public.members
 -- Functions can be called by anyone unless that's taken away.
 revoke execute on all functions in schema public from public, anon, authenticated;
 grant execute on function
-  public.set_nickname(text), public.set_global(boolean), public.create_group(text, text), public.join_group(text), public.leave_group(uuid),
+  public.set_profile(text, text), public.set_global(boolean), public.create_group(text), public.join_group(text), public.leave_group(uuid),
   public.my_groups(), public.save_walk(uuid, integer, timestamptz, timestamptz), 
   public.group_board(uuid), public.global_board(), public.walking_now(), public.delete_me()
 to authenticated;

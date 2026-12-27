@@ -29,14 +29,14 @@ declare
   club uuid; code text; walk uuid := gen_random_uuid(); began timestamptz := now() - interval '10 minutes'; board record;
 begin
   perform pg_temp.act_as(ann);
-  perform pg_temp.fails($q$select public.create_group('Club', 'UTC')$q$, 'nickname');
-  perform public.set_nickname(' Ann ');
-  perform pg_temp.fails($q$select public.create_group('Club', 'Nowhere')$q$, 'time zone');
-  select group_id, invite into club, code from public.create_group('Club', 'Australia/Sydney');
+  perform pg_temp.fails($q$select public.create_group('Club')$q$, 'nickname');
+  perform pg_temp.fails($q$select public.set_profile('Ann', 'Nowhere')$q$, 'time zone');
+  perform public.set_profile(' Ann ', 'Australia/Sydney');
+  select group_id, invite into club, code from public.create_group('Club');
 
   perform pg_temp.act_as(ben);
-  perform pg_temp.fails($q$select public.set_nickname('ANN')$q$, 'already has');
-  perform public.set_nickname('Ben');
+  perform pg_temp.fails($q$select public.set_profile('ANN', 'UTC')$q$, 'already has');
+  perform public.set_profile('Ben', 'UTC');
   perform pg_temp.fails($q$select public.join_group('wrong')$q$, 'invite');
   perform public.join_group(code);
   perform public.join_group(code); -- twice is fine
@@ -52,10 +52,10 @@ begin
   select * into board from public.group_board(club) where nickname = 'Ben';
   assert board.place = 1 and board.live = 1000 and board.total = 1000 and not board.is_me, 'group board: ' || board::text;
   assert (select count(*) from public.group_board(club)) = 2, 'Someone is missing from the group';
-  -- Skipped in the first minutes of a week, when Ben's walk began in the one before.
-  if began >= date_trunc('week', now() at time zone 'UTC') at time zone 'UTC' then
+  -- Skipped in the first minutes of a day, when Ben's walk began in the one before.
+  if began >= date_trunc('day', now() at time zone 'UTC') at time zone 'UTC' then
     select * into board from public.global_board() where nickname = 'Ben';
-    assert board.live = 1000 and board.week = 1000 and not board.is_me, 'global board: ' || coalesce(board::text, 'missing');
+    assert board.live = 1000 and board.today = 1000 and board.week = 1000 and not board.is_me, 'global board: ' || coalesce(board::text, 'missing');
   end if;
   assert public.walking_now() >= 1, 'Nobody is walking';
   assert (select count(*) from public.walks) = 0, 'Ann can read a walk that isn''t hers';
@@ -65,10 +65,10 @@ begin
 
   -- Eve isn't in the group.
   perform pg_temp.act_as(eve);
-  perform public.set_nickname('Eve');
+  perform public.set_profile('Eve', 'UTC');
   perform pg_temp.fails(format('select * from public.group_board(%L)', club), 'not in this group');
   -- The part both boards share would show anyone to anyone.
-  perform pg_temp.fails(format('select * from public.board(array[%L]::uuid[], now())', ben), 'permission denied');
+  perform pg_temp.fails(format('select * from public.board(array[%L]::uuid[])', ben), 'permission denied');
   perform pg_temp.fails('select * from public.groups', 'permission denied');
   perform pg_temp.fails('select * from public.members', 'permission denied');
   perform pg_temp.fails($q$insert into public.walks (id, person_id, steps, started_at) values (gen_random_uuid(), auth.uid(), 99999, now())$q$, 'permission denied');
