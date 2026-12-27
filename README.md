@@ -56,6 +56,15 @@ The number may still trail your feet by a few seconds, because iOS delivers step
 
 Each walk is saved in `mac/logs/` as a CSV with the time of every message, whether the app was in the background, the gap since the last message and how old the step count was. Git ignores this folder because it holds your step data.
 
+## Your past year
+
+Click **History** on the page to see your steps for each day of the past year, a month at a time, and your workouts.
+
+- In the iPhone app, tap **Allow steps and workouts from Health** once. Without it you only see the last 7 days, which is what the motion sensor remembers. The offer is hidden during a walk.
+- Workouts come from Health. Walks recorded with Pocket Steps are listed too, from the logs in `mac/logs/`.
+- iPhones keep Health locked while the phone is locked, so older days and workouts update when you open the app.
+- It stays on your iPhone and this Mac, in `~/Library/Application Support/Pocket Steps/history.json`. Nothing goes online unless you join the leaderboard, and then only your daily totals for this month and last month. Forgetting the Mac or pairing another iPhone deletes the file.
+
 ## The leaderboard
 
 Click **Leaderboard** on the page, pick a nickname and you're in. There's no email or password. Everyone is on one global board, and you can also make groups and send friends the invite code. They need Pocket Steps on their own Mac and iPhone.
@@ -66,7 +75,7 @@ Click **Leaderboard** on the page, pick a nickname and you're in. There's no ema
 - **Yesterday**, **Week** (Monday to Sunday) and **Month** only count days that have finished where that person lives. On a Monday you see last week's result, and on the 1st last month's.
 - Others see your nickname, your steps for each period and the walk you're on, but not when you walked. In **Groups and settings** you can hide from the global board or delete yourself.
 - Nothing is sent before you join. After that, this Mac sends your total for each day of this month and last month, the steps and start of the walk you're on, and your time zone. When you walked isn't kept.
-- The motion sensor remembers 7 days. To add the rest, tap **Add this month and last month from Health** in the iPhone app. Steps typed into Health by hand don't count. iPhones keep Health locked while the phone is locked, so those days arrive when you open the app.
+- The motion sensor remembers 7 days. To add the rest, tap **Allow steps and workouts from Health** in the iPhone app. Steps typed into Health by hand don't count.
 - Your place is tied to this Mac, in `~/Library/Application Support/Pocket Steps/leaderboard.json`. If that file is lost, you start again with a new nickname.
 
 It runs on Supabase. The tables and rules are in `supabase/migrations/`, and `mac/leaderboard.mjs` talks to them. To check the rules against the real database without leaving anything behind, run `supabase db query --remote -f supabase/tests/leaderboard.sql`.

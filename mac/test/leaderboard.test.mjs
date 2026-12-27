@@ -135,7 +135,7 @@ test('deleting yourself leaves nothing behind', () =>
     assert.equal(database.requests.length, before);
   }));
 
-test('asks the phone for its days only while on the leaderboard', async () => {
+test('passes on only this month and last month, and only after joining', async () => {
   const dir = await mkdtemp(path.join(os.tmpdir(), 'pocket-steps-'));
   const database = await startPretendDatabase();
   const server = await startServer({
@@ -147,19 +147,23 @@ test('asks the phone for its days only while on the leaderboard', async () => {
   const phone = await connectPhone({ port: server.phonePort, fingerprint, code, secret: newSecret() });
   const walk = { type: 'update', session: randomUUID(), steps: 40, startedAt: Date.now() - MINUTE, sampleAt: Date.now() };
   try {
-    assert.deepEqual(await phone.send({ type: 'ping', seq: 1 }), { ack: 1 });
+    assert.deepEqual(await phone.send({ type: 'ping', seq: 1 }), { ack: 1, history: true });
+    await phone.send({ ...walk, seq: 2, today: 3040, day: dateHere() });
+    await phone.send({ type: 'history', seq: 3, days: { [dateHere(1)]: 7000, [dateHere()]: 3010, [dateHere(100)]: 9000 }, workouts: [] });
+    assert.equal(server.state().walk.ended, false, 'Sending history must not end the walk');
+    await new Promise((r) => setTimeout(r, 60));
+    assert.equal(database.requests.length, 0);
     await post('join', { nickname: 'Dza' });
-    assert.deepEqual(await phone.send({ type: 'ping', seq: 2 }), { ack: 2, days: true });
-    await phone.send({ ...walk, seq: 3, today: 3040, day: dateHere() });
-    await phone.send({ type: 'days', seq: 4, days: { [dateHere(1)]: 7000, [dateHere()]: 3010 } });
-    assert.equal(server.state().walk.ended, false, 'Sending days must not end the walk');
     await until(() => database.days.size === 2);
     assert.deepEqual(Object.fromEntries(database.days), { [dateHere(1)]: 7000, [dateHere()]: 3040 });
     // Just after midnight the phone has no count for the new day yet.
     await phone.send({ ...walk, seq: 5, steps: 44 });
     assert.deepEqual([server.state().walk.today, server.state().walk.day], [3040, dateHere()]);
+    // Joining again after deleting brings the days back.
     await post('delete');
-    assert.deepEqual(await phone.send({ type: 'ping', seq: 6 }), { ack: 6 });
+    assert.equal(database.days.size, 0);
+    await post('join', { nickname: 'Dza' });
+    await until(() => database.days.get(dateHere(1)) === 7000);
   } finally {
     phone.socket.destroy();
     await server.stop();

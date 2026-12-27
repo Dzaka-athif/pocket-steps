@@ -5,7 +5,9 @@
 const isCount = (n) => Number.isFinite(n) && n >= 0;
 const optional = (n) => (isCount(n) ? n : null);
 const isDay = (text) => typeof text === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(text);
-const MAX_DAYS = 100; // the phone sends two months at most
+// A year, with room to spare.
+const MAX_DAYS = 400;
+const MAX_WORKOUTS = 1000;
 
 export function parseMessage(line) {
   let m;
@@ -16,11 +18,7 @@ export function parseMessage(line) {
   }
   if (!m || typeof m !== 'object') return null;
   if (m.type === 'ping' || m.type === 'forget') return { type: m.type, seq: optional(m.seq) };
-  if (m.type === 'days') {
-    const days = Object.entries(m.days ?? {});
-    if (!isCount(m.seq) || days.length > MAX_DAYS || !days.every(([day, steps]) => isDay(day) && isCount(steps))) return null;
-    return { type: 'days', seq: m.seq, days: Object.fromEntries(days.map(([day, steps]) => [day, Math.round(steps)])) };
-  }
+  if (m.type === 'history') return parseHistory(m);
   if (m.type !== 'update' && m.type !== 'end') return null;
   if (typeof m.session !== 'string' || !/^[A-Za-z0-9-]{1,64}$/.test(m.session)) return null;
   if (!isCount(m.seq) || !isCount(m.steps) || !isCount(m.startedAt)) return null;
@@ -38,6 +36,20 @@ export function parseMessage(line) {
     background: m.background === true,
   };
 }
+
+function parseHistory(m) {
+  const days = Object.entries(m.days ?? {});
+  const workouts = m.workouts ?? null; // the phone leaves them out when it can't read them
+  if (!isCount(m.seq) || days.length > MAX_DAYS || !days.every(([day, steps]) => isDay(day) && isCount(steps))) return null;
+  if (workouts !== null && !(Array.isArray(workouts) && workouts.length <= MAX_WORKOUTS && workouts.every(isWorkout))) return null;
+  return {
+    type: 'history',
+    seq: m.seq,
+    days: Object.fromEntries(days.map(([day, steps]) => [day, Math.round(steps)])),
+    workouts: workouts && workouts.map(({ kind, start, seconds }) => ({ kind, start, seconds })),
+  };
+}
+const isWorkout = (w) => typeof w?.kind === 'string' && w.kind.length <= 40 && isCount(w.start) && isCount(w.seconds);
 
 export function startWalk(m, now) {
   return {

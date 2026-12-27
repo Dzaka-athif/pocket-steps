@@ -169,7 +169,7 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Config/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "Pocket Steps";
-				INFOPLIST_KEY_NSHealthShareUsageDescription = "If you joined the leaderboard, Pocket Steps sends it your total steps for each day of this month and last month.";
+				INFOPLIST_KEY_NSHealthShareUsageDescription = "Pocket Steps shows your past year of steps and workouts on your Mac. If you join the leaderboard, your total steps for each day of this month and last month go there too.";
 				INFOPLIST_KEY_NSHealthUpdateUsageDescription = "Pocket Steps runs your walk as a workout so it keeps counting while your phone is locked.";
 				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "Pocket Steps sends your live step count to your Mac over Wi-Fi.";
 				INFOPLIST_KEY_NSMotionUsageDescription = "Pocket Steps counts your steps while you walk.";
@@ -198,7 +198,7 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Config/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "Pocket Steps";
-				INFOPLIST_KEY_NSHealthShareUsageDescription = "If you joined the leaderboard, Pocket Steps sends it your total steps for each day of this month and last month.";
+				INFOPLIST_KEY_NSHealthShareUsageDescription = "Pocket Steps shows your past year of steps and workouts on your Mac. If you join the leaderboard, your total steps for each day of this month and last month go there too.";
 				INFOPLIST_KEY_NSHealthUpdateUsageDescription = "Pocket Steps runs your walk as a workout so it keeps counting while your phone is locked.";
 				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "Pocket Steps sends your live step count to your Mac over Wi-Fi.";
 				INFOPLIST_KEY_NSMotionUsageDescription = "Pocket Steps counts your steps while you walk.";

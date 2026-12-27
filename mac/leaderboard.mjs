@@ -179,7 +179,7 @@ export async function openLeaderboard({
       if (hasEnded) flush();
     },
 
-    /** The phone's total for each day, which includes steps outside Pocket Steps. */
+    /** The total for each day, which includes steps outside Pocket Steps. */
     addDays(totals) {
       addDays(totals);
       flush();

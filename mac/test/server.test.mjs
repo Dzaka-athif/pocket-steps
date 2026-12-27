@@ -66,17 +66,22 @@ test('rejects malformed messages', () => {
   assert.equal(parseMessage(JSON.stringify(message({ session: '../../etc' }))), null);
   assert.equal(parseMessage(JSON.stringify(message({ steps: -1 }))), null);
   assert.equal(parseMessage(JSON.stringify(message({ steps: '5' }))), null);
-  const days = (value) => parseMessage(JSON.stringify({ type: 'days', seq: 1, days: value }));
-  assert.deepEqual(days({ '2026-12-26': 5000.4 }), { type: 'days', seq: 1, days: { '2026-12-26': 5000 } });
-  assert.equal(days({ '__proto__x': 1 }), null);
-  assert.equal(days({ '2026-12-26': -1 }), null);
-  assert.equal(days(Object.fromEntries(Array.from({ length: 101 }, (_, i) => [`${2000 + i}-01-01`, i]))), null);
+  const past = (over) => parseMessage(JSON.stringify({ type: 'history', seq: 1, days: { '2026-12-26': 5000.4 }, ...over }));
+  const run = { kind: 'Run', start: 1000, seconds: 60 };
+  assert.deepEqual(past({}), { type: 'history', seq: 1, days: { '2026-12-26': 5000 }, workouts: null });
+  assert.deepEqual(past({ workouts: [{ ...run, extra: 1 }] }).workouts, [run]);
+  assert.equal(past({ days: { yesterday: 1 } }), null);
+  assert.equal(past({ days: { '2026-12-26': -1 } }), null);
+  assert.equal(past({ days: Object.fromEntries(Array.from({ length: 401 }, (_, i) => [`${2000 + i}-01-01`, i])) }), null);
+  assert.equal(past({ workouts: [{ ...run, kind: 'x'.repeat(41) }] }), null);
+  assert.equal(past({ workouts: [{ ...run, seconds: '60' }] }), null);
+  assert.equal(past({ workouts: {} }), null);
   assert.equal(parseMessage(JSON.stringify(message({ day: 'today' }))).day, null);
 });
 
 test('carries a walk across a reconnect and logs it', async () => {
   const first = await connect();
-  assert.deepEqual(await first.send(message({ seq: 0 })), { ack: 0 });
+  assert.deepEqual(await first.send(message({ seq: 0 })), { ack: 0, history: true });
   const second = await connect();
   await second.send(message({ seq: 1, steps: 30 }));
   assert.equal(server.state().phoneConnected, true);

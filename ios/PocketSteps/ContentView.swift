@@ -30,7 +30,7 @@ struct ContentView: View {
             addHistory: tracker.canAddHistory ? { Task { await tracker.addHistory() } } : nil
         )
         .task { tracker.connect() }
-        .onChange(of: phase) { if phase == .active { tracker.sendDays() } }
+        .onChange(of: phase) { if phase == .active { tracker.sendHistory() } }
         .onOpenURL { link in
             pairing = PairingCode(link: link)
             isAsking = pairing != nil

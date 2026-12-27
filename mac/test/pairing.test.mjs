@@ -47,7 +47,7 @@ afterEach(async () => {
 test('pairs with the code once, then hides it', async () => {
   const { code, fingerprint } = link();
   const phone = await pair();
-  assert.deepEqual(await phone.send(update), { ack: 0 });
+  assert.deepEqual(await phone.send(update), { ack: 0, history: true });
   assert.equal(server.state().paired, true);
   assert.equal(server.state().pairingLink, null);
   const again = connectPhone({ port: server.phonePort, fingerprint, secret: newSecret(), code });
@@ -106,7 +106,7 @@ test('stays paired after a restart', async () => {
   await server.stop();
   server = await start();
   const phone = await connectPhone({ port: server.phonePort, fingerprint, secret });
-  assert.deepEqual(await phone.send(update), { ack: 0 });
+  assert.deepEqual(await phone.send(update), { ack: 0, history: true });
   phone.socket.destroy();
 });
 
@@ -124,7 +124,7 @@ test('pairing another iPhone replaces the first', async () => {
   const second = await pair();
   await cut;
   await assert.rejects(connectPhone({ ...first, port: server.phonePort }), /unpaired/);
-  assert.deepEqual(await second.send(update), { ack: 0 });
+  assert.deepEqual(await second.send(update), { ack: 0, history: true });
   second.socket.destroy();
 });
 
@@ -136,7 +136,7 @@ test('cancelling makes a code that was already scanned useless', async () => {
   assert.equal(await post(origin, '/pair/cancel'), 204);
   assert.equal(server.state().pairingLink, null);
   await assert.rejects(connectPhone({ port: server.phonePort, fingerprint, secret: newSecret(), code }), /code/);
-  assert.deepEqual(await first.send(update), { ack: 0 });
+  assert.deepEqual(await first.send(update), { ack: 0, history: true });
   first.socket.destroy();
 });
 

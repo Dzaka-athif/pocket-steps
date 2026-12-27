@@ -4,7 +4,7 @@ import Foundation
 /// message is corrected by the next one.
 struct StepMessage: Codable, Sendable {
     enum Kind: String, Codable, Sendable {
-        case ping, update, end, forget, days
+        case ping, update, end, forget, history
     }
 
     var type: Kind
@@ -21,8 +21,9 @@ struct StepMessage: Codable, Sendable {
     var sampleAt: Double?
     var endedAt: Double?
     var background: Bool?
-    /// Total steps for each day, only for the leaderboard.
+    /// The past year: total steps for each day, and workouts.
     var days: [String: Int]?
+    var workouts: [History.Workout]?
 }
 
 extension Date {

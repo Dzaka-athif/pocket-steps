@@ -27,14 +27,14 @@ final class MacLink: @unchecked Sendable {
         var refused: String?
         /// The number of the message the Mac has received.
         var ack: Int?
-        /// Whether this Mac is on the leaderboard, which needs the total for each day.
-        var days: Bool?
+        /// Whether this Mac can show the past year. Older versions never say so.
+        var history: Bool?
     }
 
     private let queue = DispatchQueue(label: "MacLink")
     private let onStatus: @Sendable (Status) -> Void
     private let onPaired: @Sendable (PairedMac) -> Void
-    private let onWantsDays: @Sendable (Bool) -> Void
+    private let onWantsHistory: @Sendable (Bool) -> Void
 
     private var mac: PairedMac?
     private var code: String?
@@ -43,8 +43,8 @@ final class MacLink: @unchecked Sendable {
     private var attempt = 0
     private var connection: NWConnection?
     private var isSignedIn = false
-    private var wantsDays = false {
-        didSet { if wantsDays != oldValue { onWantsDays(wantsDays) } }
+    private var wantsHistory = false {
+        didSet { if wantsHistory != oldValue { onWantsHistory(wantsHistory) } }
     }
     private var received = Data()
     private var lastHeard = Date.distantPast
@@ -61,16 +61,16 @@ final class MacLink: @unchecked Sendable {
     /// The Mac answers every message, so this much silence means the connection is dead.
     private let silenceLimit: TimeInterval = 8
 
-    /// `onPaired` is called once the Mac has accepted a pairing code, and `onWantsDays`
-    /// when it joins or leaves the leaderboard. Older versions on the Mac never ask.
+    /// `onPaired` is called once the Mac has accepted a pairing code, and `onWantsHistory`
+    /// when a Mac that can show the past year connects or disconnects.
     init(
         onStatus: @escaping @Sendable (Status) -> Void,
         onPaired: @escaping @Sendable (PairedMac) -> Void,
-        onWantsDays: @escaping @Sendable (Bool) -> Void
+        onWantsHistory: @escaping @Sendable (Bool) -> Void
     ) {
         self.onStatus = onStatus
         self.onPaired = onPaired
-        self.onWantsDays = onWantsDays
+        self.onWantsHistory = onWantsHistory
         // A walk still in progress means iOS closed the app before End was tapped.
         endings = EndingStore.unsent.load() + EndingStore.current.load()
         // Numbers must keep rising, or the Mac takes a saved ending for a repeat.
@@ -268,7 +268,7 @@ final class MacLink: @unchecked Sendable {
         if isSignedIn {
             guard let answer, let ack = answer.ack else { return }
             if let index = endings.firstIndex(where: { $0.seq == ack }) { endings.remove(at: index) }
-            wantsDays = answer.days == true
+            wantsHistory = answer.history == true
             return
         }
         // The Mac's first line says whether it accepts this iPhone.
@@ -321,7 +321,7 @@ final class MacLink: @unchecked Sendable {
 
     private func dropConnection() {
         isSignedIn = false
-        wantsDays = false
+        wantsHistory = false
         received = Data()
         connection?.stateUpdateHandler = nil
         connection?.cancel()

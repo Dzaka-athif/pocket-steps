@@ -22,7 +22,7 @@ final class WalkTracker: NSObject {
     /// Something that stops steps from being counted or sent while locked.
     private(set) var walkProblem: String?
     private(set) var pairingProblem: String?
-    /// The Mac is on the leaderboard, and this phone hasn't been asked for Health's older days.
+    /// The Mac can show the past year, and this phone hasn't been asked for Health yet.
     private(set) var canAddHistory = false
 
     @ObservationIgnored private let pedometer = CMPedometer()
@@ -40,9 +40,9 @@ final class WalkTracker: NSObject {
     @ObservationIgnored private var todayName: String?
     /// Steps only Health knew about when it was last read, and the date they're for.
     @ObservationIgnored private var extra = (day: "", steps: 0)
-    @ObservationIgnored private var wantsDays = false
-    @ObservationIgnored private var readingDays: Task<Void, Never>?
-    @ObservationIgnored private var readsDaysAgain = false
+    @ObservationIgnored private var wantsHistory = false
+    @ObservationIgnored private var readingHistory: Task<Void, Never>?
+    @ObservationIgnored private var readsHistoryAgain = false
     @ObservationIgnored private var cadence: Double?
     @ObservationIgnored private var sampleAt: Date?
     @ObservationIgnored private var lastNewSteps = Date.distantPast
@@ -56,10 +56,10 @@ final class WalkTracker: NSObject {
             onPaired: { [weak self] mac in
                 Task { @MainActor in self?.paired(with: mac) }
             },
-            onWantsDays: { [weak self] wantsDays in
+            onWantsHistory: { [weak self] wantsHistory in
                 Task { @MainActor in
-                    self?.wantsDays = wantsDays
-                    self?.sendDays()
+                    self?.wantsHistory = wantsHistory
+                    self?.sendHistory()
                 }
             }
         )
@@ -220,7 +220,7 @@ final class WalkTracker: NSObject {
         walkProblem = nil
         updatePace()
         stopWorkout()
-        sendDays()
+        sendHistory()
     }
 
     // MARK: Steps
@@ -253,7 +253,7 @@ final class WalkTracker: NSObject {
     }
 
     private func countToday() {
-        let walk = walkID, now = Date(), before = steps, day = DailySteps.name(of: now)
+        let walk = walkID, now = Date(), before = steps, day = History.name(of: now)
         pedometer.queryPedometerData(from: Calendar.current.startOfDay(for: now), to: now) { @Sendable [weak self] data, _ in
             guard let count = data?.numberOfSteps.intValue else { return }
             Task { @MainActor in
@@ -272,47 +272,47 @@ final class WalkTracker: NSObject {
         todayName = nil
         otherStepsToday = nil
         if isWalking { countToday() }
-        sendDays()
+        sendHistory()
     }
 
-    // MARK: Leaderboard
+    // MARK: History
 
-    /// Sends the total for each day, if the Mac is on the leaderboard. Called when that
-    /// starts, when the app is opened, when a walk ends and when a day does.
-    func sendDays() {
-        guard wantsDays else {
+    /// Sends the past year to the Mac. Called when it connects, when the app is opened,
+    /// when a walk ends and when a day does.
+    func sendHistory() {
+        guard wantsHistory else {
             canAddHistory = false
             return
         }
         // Closing the Health request makes the app active, which starts reading just before
         // the answer counts. So read once more, or the older days would be missed.
-        guard readingDays == nil else {
-            readsDaysAgain = true
+        guard readingHistory == nil else {
+            readsHistoryAgain = true
             return
         }
-        readingDays = Task {
-            let status = try? await health.statusForAuthorizationRequest(toShare: [], read: [DailySteps.stepCount])
-            canAddHistory = wantsDays && status == .shouldRequest
-            let days = await DailySteps.read(from: health, and: pedometer)
-            readingDays = nil
+        readingHistory = Task {
+            let status = try? await health.statusForAuthorizationRequest(toShare: [], read: History.wanted)
+            canAddHistory = wantsHistory && status == .shouldRequest
+            let history = await History.read(from: health, and: pedometer)
+            readingHistory = nil
             defer {
-                if readsDaysAgain {
-                    readsDaysAgain = false
-                    sendDays()
+                if readsHistoryAgain {
+                    readsHistoryAgain = false
+                    sendHistory()
                 }
             }
-            guard wantsDays, !days.totals.isEmpty else { return }
-            extra = (DailySteps.name(of: Date()), days.extraToday)
-            link.send(StepMessage(type: .days, days: days.totals))
+            guard wantsHistory, !history.days.isEmpty else { return }
+            extra = (History.name(of: Date()), history.extraToday)
+            link.send(StepMessage(type: .history, days: history.days, workouts: history.workouts))
             if isWalking { countToday() }
         }
     }
 
-    /// Asks for Health's older days. iOS never says whether the answer was no, so the
-    /// request goes away either way.
+    /// Asks for steps and workouts in Health. iOS never says whether the answer was no, so
+    /// the request goes away either way.
     func addHistory() async {
-        try? await health.requestAuthorization(toShare: [], read: [DailySteps.stepCount])
-        sendDays()
+        try? await health.requestAuthorization(toShare: [], read: History.wanted)
+        sendHistory()
     }
 
     private func updatePace() {

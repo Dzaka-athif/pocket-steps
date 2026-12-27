@@ -30,7 +30,7 @@ The system font (San Francisco), so there is nothing to license or load.
 
 ## Layout
 
-What the number is and whether it's live, then the count standing on the skyline, then the ground running to the edges. Time, pace and today's total sit at the bottom with "Options". The ground fades out completely before it reaches them. The page always fits the screen without scrolling. The horizon never jumps when the number gets longer. No cards or drawings. The leaderboard and Options open as one panel at a time, on request, and never cover the number on a normal window.
+What the number is and whether it's live, then the count standing on the skyline, then the ground running to the edges. Time, pace and today's total sit at the bottom with "Options". The ground fades out completely before it reaches them. The page always fits the screen without scrolling. The horizon never jumps when the number gets longer. No cards or drawings. History, the leaderboard and Options open as one panel at a time, on request, and never cover the number on a normal window.
 
 - Hills stand in front of the number but only reach the tail of its comma. If they hide it, 5,006 reads as 5.006.
 - Peaks need room to stand up. If they're squeezed under a limit they turn into one flat edge.
@@ -75,6 +75,16 @@ A plain table in a panel, opened from the bottom of the page. It shows place, na
 - Say who can see what before someone joins, not after.
 - Leaving and deleting ask once more, in the button itself.
 
+## History
+
+A panel with two views, Steps and Workouts. One bar for each month, and a list of the days or workouts in the month you pick.
+
+- Wide and low, so it covers the hills and never the number.
+- The bars are one blue, and the chosen month is lighter. Ember stays reserved for "Live".
+- Every bar's value can be read in words: on hover, by screen readers, and in the list.
+- Averages leave out today, because it isn't over.
+- Say that it stays on the iPhone and this Mac.
+
 ## Weight
 
 No libraries. The landscape is about 11 KB compressed and should take under 2 ms of script a frame. Physics runs in fixed time steps: uneven ones make the ground fly apart. Anything added per frame must not depend on the screen's frame rate.
@@ -89,7 +99,7 @@ No libraries. The landscape is about 11 KB compressed and should take under 2 ms
 
 ## Where it lives
 
-Mac, in `mac/public/`: `page.css` (colors, type, layout, sky), `landscape.js` (the hills, light and touch), `ground.js` (how the ground moves), `digits.js` (the rolling number), `float.js` (the small window), `board.js` (the leaderboard), `page.js` (states), `qr.js` (the pairing code), `grain.svg`, `icon.svg` and `icon-lost.svg`.
+Mac, in `mac/public/`: `page.css` (colors, type, layout, sky), `landscape.js` (the hills, light and touch), `ground.js` (how the ground moves), `digits.js` (the rolling number), `float.js` (the small window), `board.js` (the leaderboard), `history.js` (the past year), `page.js` (states), `qr.js` (the pairing code), `grain.svg`, `icon.svg` and `icon-lost.svg`.
 
 iPhone, in `ios/PocketSteps/`: `Theme.swift` (colors), `WalkScreen.swift` (layout and states), `Sky.swift` (the light), `Landscape.swift` (the hills and touch), `Ground.swift` (how the ground moves), `LandscapeRenderer.swift` (drawing) and `LandscapeView.swift` (fingers and resting). The numbers in them match the web versions, so change both together.
 

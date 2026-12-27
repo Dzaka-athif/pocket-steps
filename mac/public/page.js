@@ -1,4 +1,5 @@
 import '/board.js';
+import '/history.js';
 import { createDigits } from '/digits.js';
 import { canFloat, openFloat } from '/float.js';
 import { createLandscape } from '/landscape.js';
@@ -205,6 +206,7 @@ function render() {
   $('pair').hidden = !serverUp;
   $('options').hidden = !state?.paired || isPairing;
   $('leaderboard').hidden = !state?.hasLeaderboard || !serverUp || isPairing;
+  $('past').hidden = !state?.hasHistory || !serverUp || isPairing;
   $('float').hidden = !canFloat || (!small && $('options').hidden);
   $('waiting').hidden = showsWalk || !state || !serverUp;
 

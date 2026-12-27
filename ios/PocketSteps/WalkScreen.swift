@@ -14,7 +14,7 @@ struct WalkScreen: View {
     let pairingProblem: String?
     let toggleWalk: () -> Void
     let forgetMac: () -> Void
-    /// Set while the leaderboard could use older days from Health.
+    /// Set while the Mac could show the past year from Health.
     let addHistory: (() -> Void)?
 
     @State private var rings = 0
@@ -202,11 +202,11 @@ struct WalkScreen: View {
 
     private func historyOffer(_ add: @escaping () -> Void) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text("The leaderboard only has your last 7 days.")
+            Text("Your Mac can show your past year.")
                 .foregroundStyle(Theme.quiet)
                 .fixedSize(horizontal: false, vertical: true)
             Button(action: add) {
-                Text("Add this month and last month from Health")
+                Text("Allow steps and workouts from Health")
                     .foregroundStyle(Theme.blue)
                     .multilineTextAlignment(.leading)
                     .frame(minHeight: 44)

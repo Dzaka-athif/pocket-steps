@@ -2,6 +2,7 @@
 //   Phone -> this Mac:  one JSON message per line over TLS 1.3, found through Bonjour
 //                       (pairing.mjs decides which phone may connect)
 //   This Mac -> page:   server-sent events, reachable from this Mac only
+//   The past year of steps and workouts stays on this Mac (history.mjs)
 //   This Mac -> online: steps for the leaderboard, only after joining it (leaderboard.mjs)
 
 import { spawn } from 'node:child_process';
@@ -11,12 +12,14 @@ import os from 'node:os';
 import path from 'node:path';
 import tls from 'node:tls';
 import { fileURLToPath } from 'node:url';
+import { openHistory } from './history.mjs';
 import { openLeaderboard, Refusal } from './leaderboard.mjs';
 import { openPairing, pairingLink } from './pairing.mjs';
 import { applyMessage, parseMessage, startWalk } from './walk.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const MAX_LINE = 4096;
+const MAX_LINE_SIGNED_IN = 256 * 1024; // a year of days and workouts is one line
 const PHONE_TIMEOUT_MS = 15_000;
 const SIGN_IN_TIMEOUT_MS = 10_000;
 const MAX_WAITING_PER_DEVICE = 5;
@@ -32,6 +35,7 @@ export async function startServer({
 } = {}) {
   const pairing = await openPairing({ dir: dataDir });
   const leaderboard = await openLeaderboard({ dir: dataDir, log, ...leaderboardOptions });
+  const history = await openHistory({ dir: dataDir, logDir });
   const macName = os.hostname().replace(/\.local$/, '');
   let phone = null;
   let walk = null;
@@ -46,6 +50,7 @@ export async function startServer({
       paired: pairing.isPaired,
       phoneName: pairing.phoneName,
       hasLeaderboard: true,
+      hasHistory: true,
       pairingLink:
         code && pairingLink({ name: macName, address, fingerprint: pairing.fingerprint, code }),
     };
@@ -74,7 +79,10 @@ export async function startServer({
 
   const receive = (m) => {
     const now = Date.now();
-    if (m.type === 'days') return leaderboard.addDays(m.days);
+    if (m.type === 'history') {
+      history.keep(m).catch((error) => log(`Could not save your history: ${error.message}`));
+      return leaderboard.addDays(history.recentDays());
+    }
     if (m.type === 'ping') {
       // A ping means the phone isn't on a walk, so its "end" message got lost.
       if (walk && !walk.ended) walk = { ...walk, ended: true, endedAt: walk.lastMessageAt };
@@ -124,13 +132,16 @@ export async function startServer({
     const handle = async (line) => {
       if (socket.destroyed || turnedAway) return;
       if (!signedIn) {
-        const answer = await pairing.signIn(parseJson(line));
+        const message = parseJson(line);
+        const answer = await pairing.signIn(message);
         if (answer !== 'ok') {
           turnedAway = true;
           socket.end(`${JSON.stringify({ refused: answer })}\n`);
           return;
         }
         waiting.delete(device);
+        // It may be someone else's iPhone. Its own history is on the way.
+        if (message.type === 'pair') await history.forget();
         // Even if this phone is already gone, a phone it replaced must not stay.
         phone?.destroy();
         if (socket.destroyed) return;
@@ -144,12 +155,13 @@ export async function startServer({
       if (!m || phone !== socket) return void socket.destroy();
       if (m.type === 'forget') {
         await pairing.forgetPhone();
+        await history.forget();
         socket.end();
         return;
       }
       receive(m);
-      // The phone only sends its daily totals when this asks for them.
-      say({ ack: m.seq, ...(leaderboard.isJoined && { days: true }) });
+      // Tells the phone this version can show the past year.
+      say({ ack: m.seq, history: true });
       publish();
     };
 
@@ -160,7 +172,7 @@ export async function startServer({
       buffer += chunk;
       const lines = buffer.split('\n');
       buffer = lines.pop();
-      if (buffer.length > MAX_LINE) return socket.destroy();
+      if (buffer.length > (signedIn ? MAX_LINE_SIGNED_IN : MAX_LINE)) return socket.destroy();
       for (const line of lines) {
         handling = handling.then(() => handle(line)).catch((error) => {
           log(`Dropped a connection: ${error.message}`);
@@ -202,6 +214,7 @@ export async function startServer({
     '/digits.js': ['digits.js', 'text/javascript; charset=utf-8'],
     '/grain.svg': ['grain.svg', 'image/svg+xml'],
     '/board.js': ['board.js', 'text/javascript; charset=utf-8'],
+    '/history.js': ['history.js', 'text/javascript; charset=utf-8'],
     '/float.js': ['float.js', 'text/javascript; charset=utf-8'],
     '/qr.js': ['qr.js', 'text/javascript; charset=utf-8'],
     '/icon.svg': ['icon.svg', 'image/svg+xml'],
@@ -209,7 +222,10 @@ export async function startServer({
   };
   // What the page can ask for. Anything else is refused.
   const actions = {
-    join: ({ nickname }) => leaderboard.join(nickname),
+    join: ({ nickname }) => {
+      leaderboard.addDays(history.recentDays());
+      return leaderboard.join(nickname);
+    },
     global: ({ isOn }) => leaderboard.setGlobal(isOn),
     'create-group': ({ name }) => leaderboard.createGroup(name),
     'join-group': ({ invite }) => leaderboard.joinGroup(invite),
@@ -246,6 +262,11 @@ export async function startServer({
         if (!(error instanceof Refusal)) log(`Leaderboard: ${error.message}`);
         return reply(400, { error: error instanceof Refusal ? error.message : 'Something went wrong. Try again.' });
       }
+    }
+    if (req.url === '/history') {
+      const answer = await history.read(walk).catch((error) => log(`Could not read your history: ${error.message}`));
+      res.writeHead(answer ? 200 : 500, { 'content-type': 'application/json', 'cache-control': 'no-store' });
+      return res.end(JSON.stringify(answer ?? {}));
     }
     if (req.url === '/events') {
       res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store' });
@@ -296,7 +317,7 @@ export async function startServer({
         new Promise((done) => phoneServer.close(done)),
       ]);
       await writing;
-      await leaderboard.stop();
+      await Promise.all([leaderboard.stop(), history.stop()]);
     },
   };
 }

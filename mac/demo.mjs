@@ -25,17 +25,30 @@ const startedAt = Date.now();
 let seq = 0;
 let steps = 0;
 let sampleAt = null;
-let hasSentDays = false;
+let hasSentHistory = false;
 const send = async (type) => {
   const message = { type, session, seq: seq++, steps, today: 3120 + steps, day: dateHere(), cadence: 1.7, startedAt, sampleAt, background: true };
   const answer = await phone.send(message).catch(() => ({}));
-  // Like the iPhone, only send earlier days once this Mac has joined the leaderboard.
-  if (answer.days && !hasSentDays) {
-    const earlier = Array.from({ length: 40 }, (_, ago) => [dateHere(ago + 1), 3000 + ((ago * 2711) % 6000)]);
-    phone.send({ type: 'days', seq: seq++, days: Object.fromEntries(earlier) }).catch(() => {});
+  if (answer.history && !hasSentHistory) {
+    hasSentHistory = true;
+    phone.send({ type: 'history', seq: seq++, ...pretendYear() }).catch(() => {});
   }
-  hasSentDays = Boolean(answer.days);
 };
+/** Walks a little more in summer than in winter, with the odd big day. */
+function pretendYear() {
+  const kinds = ['Run', 'Strength training', 'Walk', 'Cycling', 'Yoga'];
+  const days = {};
+  const workouts = [];
+  for (let ago = 1; ago <= 365; ago++) {
+    const season = 1 + 0.35 * Math.sin((ago / 365) * 2 * Math.PI);
+    days[dateHere(ago)] = Math.round((3000 + ((ago * 2711) % 6000)) * season * (ago % 37 ? 1 : 2.4));
+    if (ago % 4 === 1) {
+      const start = new Date(Date.now() - ago * 86_400_000).setHours(7 + (ago % 11), (ago * 7) % 60, 0, 0);
+      workouts.push({ kind: kinds[ago % 5], start, seconds: 1200 + ((ago * 977) % 3600) });
+    }
+  }
+  return { days, workouts };
+}
 
 send('update');
 const timers = [

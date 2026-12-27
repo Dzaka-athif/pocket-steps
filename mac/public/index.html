@@ -49,6 +49,7 @@
     <div id="today-stat"><dt>Today</dt><dd id="today">–</dd></div>
   </dl>
   <div class="actions">
+    <button id="past" type="button" popovertarget="history" hidden>History</button>
     <button id="leaderboard" type="button" popovertarget="board" hidden>Leaderboard</button>
     <button id="float" type="button" hidden>Keep on top</button>
     <button id="options" type="button" popovertarget="panel" hidden>Options</button>
@@ -120,6 +121,28 @@
       <div id="global-field"><label class="check"><input id="global" type="checkbox"> Show me to everyone</label></div>
       <div><button id="delete" type="button">Delete me from the leaderboard</button></div>
     </details>
+  </div>
+</section>
+<section class="panel board history" id="history" popover aria-labelledby="history-title">
+  <div class="history-main">
+    <div class="history-top">
+      <h2 id="history-title">History</h2>
+      <fieldset class="periods">
+        <legend class="unseen">Show</legend>
+        <label><input type="radio" name="show" value="steps" checked><span>Steps</span></label>
+        <label><input type="radio" name="show" value="workouts"><span>Workouts</span></label>
+      </fieldset>
+    </div>
+    <p class="board-problem" id="history-problem" role="alert"></p>
+    <p id="history-summary"></p>
+    <fieldset class="months" id="months"><legend class="unseen">Month</legend></fieldset>
+    <p id="month-hint"></p>
+    <p id="history-note"></p>
+  </div>
+  <div class="history-list" id="history-list" tabindex="0" role="region" aria-labelledby="month-name">
+    <h3 id="month-name"></h3>
+    <p id="month-summary"></p>
+    <table><thead class="unseen"><tr><th scope="col" id="what-name">Day</th><th scope="col" id="value-name">Steps</th></tr></thead><tbody id="history-rows"></tbody></table>
   </div>
 </section>
 <p class="unseen" id="status" role="status"></p>
