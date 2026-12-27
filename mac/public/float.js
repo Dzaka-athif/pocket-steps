@@ -28,6 +28,7 @@ export async function openFloat({ isStill, onClose }) {
   const sky = add('div', 'sky');
   const words = add('p', 'words');
   const label = add('span', 'label', words);
+  const time = add('span', 'time', words);
   const detail = add('span', 'detail', words);
   const steps = add('p', 'unseen');
   const count = add('div', 'count');
@@ -56,7 +57,7 @@ export async function openFloat({ isStill, onClose }) {
     land,
     close: () => view.close(),
     /** `number` is the count as text, or empty when there's no walk. */
-    show({ number, words, extra = '', isLive = false, isStale = false }) {
+    show({ number, words, clock = '', extra = '', isLive = false, isStale = false }) {
       page.body.classList.toggle('stale', isStale);
       page.body.classList.toggle('empty', !number);
       count.classList.toggle('one', number.startsWith('1'));
@@ -64,6 +65,7 @@ export async function openFloat({ isStill, onClose }) {
       count.classList.toggle('long', number.length > 6);
       label.classList.toggle('live', isLive);
       set(label, words);
+      set(time, clock);
       set(detail, extra);
       set(steps, number && `${number} steps`);
       if (number) roll(number);

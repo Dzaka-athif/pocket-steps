@@ -221,6 +221,8 @@ footer button { font-size: 0.875rem; }
 .float .long { --count: min(20.5vw, 52svh); }
 .float .words { position: relative; z-index: 3; display: flex; justify-content: space-between; gap: 0.75rem; pointer-events: none; font-size: clamp(0.8125rem, 4.2vw, 1.5rem); font-weight: 600; line-height: 1.4; font-variant-numeric: tabular-nums; }
 .float .live { color: var(--ember); }
+.float .time { flex: none; margin-right: auto; font-weight: 400; }
+.float .time:empty { display: none; }
 .float .detail { flex: none; color: var(--quiet); font-weight: 400; }
 .float .count { order: 0; margin-top: 0.125rem; }
 .float .space { min-height: 0; }

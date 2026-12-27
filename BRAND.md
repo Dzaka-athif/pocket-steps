@@ -56,7 +56,7 @@ What the number is and whether it's live, then the count standing on the skyline
 
 ## The small window
 
-"Keep on top", next to Options, opens a small window that floats over every app. It shows three things: whether it's live, the count, and the pace. Everything else stays on the page.
+"Keep on top", next to Options, opens a small window that floats over every app. It shows whether it's live, how long you've walked, the pace, and the count. The time only sits next to "Live": after "No new steps" it would look like how long you've stood still. Everything else stays on the page.
 
 - It says what's wrong in a few words ("No signal for 0:17"), dims, and breaks up its lines.
 - It draws half as many lines, because at that size the rest blur together.

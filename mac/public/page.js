@@ -177,7 +177,15 @@ function renderWalk(walk, now) {
   else if (walk.ended) words = 'Walk finished';
   else if (sinceSteps === null) words = 'Waiting for your first steps';
   else if (isStalled) words = `No new steps for ${clock(sinceSteps)}`;
-  small?.show({ number: steps, words, extra: isMoving && perMinute ? `${number.format(Math.round(perMinute))} a minute` : '', isLive: isMoving, isStale: isLost });
+  small?.show({
+    number: steps,
+    words,
+    // Only next to "Live". After "No new steps" it would look like how long you've stood still.
+    clock: isMoving ? clock(until - walk.startedAt) : '',
+    extra: isMoving && perMinute ? `${number.format(Math.round(perMinute))} a minute` : '',
+    isLive: isMoving,
+    isStale: isLost,
+  });
   $('today-stat').hidden = walk.ended && !isToday(walk.endedAt);
   set('today', walk.today === null ? '–' : number.format(walk.today));
 
