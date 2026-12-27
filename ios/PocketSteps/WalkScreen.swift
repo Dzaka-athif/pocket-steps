@@ -16,6 +16,8 @@ struct WalkScreen: View {
     let startedAt: Date?
     let endedAt: Date?
     let isWalking: Bool
+    /// This device can't count, so its steps are made up.
+    let isPretend: Bool
     /// Steps per second.
     let pace: Double
     let viewer: Viewer
@@ -58,26 +60,26 @@ struct WalkScreen: View {
 
             VStack(alignment: .leading, spacing: 0) {
                 if startedAt == nil {
-                    Text(needsPairing ? "See your steps on your computer" : "Tap Start walk, then lock your phone")
+                    Text(needsPairing ? "See your steps on your computer" : isPretend ? "Try a pretend walk" : "Tap Start walk, then lock your phone")
                         .font(.system(size: 40, weight: .bold))
                         .tracking(-1.2)
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityAddTraits(.isHeader)
                     Text(needsPairing
                         ? "Open \(WebLink.site) there, then scan the code it shows."
-                        : "If you lock it first, iOS pauses the app.")
+                        : isPretend ? "This device can't count steps. An iPhone can." : "If you lock it first, iOS pauses the app.")
                         .font(.title3)
                         .foregroundStyle(Theme.quiet)
                         .fixedSize(horizontal: false, vertical: true)
                         .padding(.top, 12)
                 } else {
                     HStack(alignment: .firstTextBaseline, spacing: 10) {
-                        Text(isWalking ? "Steps this walk" : "Steps in your last walk").fontWeight(.semibold)
+                        Text("\(isPretend ? "Pretend steps" : "Steps") \(isWalking ? "this walk" : "in your last walk")").fontWeight(.semibold)
                         if isWalking, pace > 0 { Text("Live").foregroundStyle(Theme.ember) }
                     }
                     .font(.title3)
                     .accessibilityHidden(true)
-                    if isWalking, walkProblem == nil {
+                    if isWalking, !isPretend, walkProblem == nil {
                         Text("You can lock your phone now.")
                             .font(.title3)
                             .foregroundStyle(Theme.quiet)
@@ -87,7 +89,7 @@ struct WalkScreen: View {
                         .frame(height: stand)
                         .anchorPreference(key: Places.self, value: .bounds) { Places.Spots(number: $0) }
                         .accessibilityElement()
-                        .accessibilityLabel("\(steps) steps \(isWalking ? "this walk" : "in your last walk")")
+                        .accessibilityLabel("\(steps) \(isPretend ? "pretend steps" : "steps") \(isWalking ? "this walk" : "in your last walk")")
                 }
             }
             .padding(.top, startedAt == nil ? 20 : 0)
@@ -117,7 +119,7 @@ struct WalkScreen: View {
                 if needsPairing {
                     bigButton("Scan the code", icon: "qrcode.viewfinder", isOutlined: false, action: scan)
                 }
-                bigButton(isWalking ? "End walk" : "Start walk", isOutlined: isWalking || needsPairing, action: toggleWalk)
+                bigButton(isWalking ? "End walk" : isPretend ? "Start a pretend walk" : "Start walk", isOutlined: isWalking || needsPairing, action: toggleWalk)
             }
             .padding(.top, 20)
         }
@@ -165,9 +167,11 @@ struct WalkScreen: View {
     private var count: String { steps.formatted(.number) }
 
     private var header: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 16) {
-            if forgetPage != nil || forgetMac != nil, !isWalking {
+        HStack(spacing: 16) {
+            if !isWalking {
                 Menu {
+                    Link("Help", destination: WebLink.help)
+                    Link("Privacy policy", destination: WebLink.privacy)
                     if let forgetPage { Button("Disconnect the web page", role: .destructive, action: forgetPage) }
                     if let forgetMac { Button("Forget this Mac", role: .destructive, action: forgetMac) }
                 } label: {

@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#050712">
+<title>Privacy · Pocket Steps</title>
+<link rel="icon" href="../icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../pages.css">
+</head>
+<body>
+<nav aria-label="Pages"><a href="../">Pocket Steps</a><a href="./" aria-current="page">Privacy</a><a href="../support/">Help</a></nav>
+<main>
+<h1>Your steps are yours</h1>
+<p>Pocket Steps shows your iPhone’s steps on your own computer. They travel encrypted, so we can’t read them. Nothing goes on the leaderboard unless you join it. There are no ads, no tracking and no analytics.</p>
+
+<h2>On your iPhone</h2>
+<p>The app asks before it uses any of these, and works without the ones you turn down where it can.</p>
+<ul>
+  <li><strong>Motion &amp; Fitness</strong> counts your steps while you walk, and gives the last 7 days.</li>
+  <li><strong>Health</strong> gives your steps and workouts for the past year, for History. The app also runs your walk as a workout, so it keeps counting while your phone is locked. That workout is thrown away at the end. Nothing is saved to Health.</li>
+  <li><strong>Camera</strong> reads the code on your computer’s screen. No pictures are kept.</li>
+  <li><strong>Local Network</strong> is only for sending steps to a Mac on your own Wi-Fi, if you set that up.</li>
+</ul>
+<p>The app keeps a list of the walks you did with it, and the keys that connect it to your computer. Deleting the app deletes the walks.</p>
+
+<h2>On your computer</h2>
+<p>Your browser keeps your last walk, your past year of steps and workouts, and the keys, so they’re there when you come back. Anyone who uses that browser can see them. Choosing <strong>Options</strong>, then <strong>Disconnect this iPhone</strong>, deletes them. So does clearing this site’s data in your browser.</p>
+
+<h2>In between</h2>
+<p>Your iPhone and your browser encrypt everything with keys that only the two of them have. A service called Supabase passes the messages on. It sees scrambled data, a random channel name, the time and your internet address, but not your steps. It doesn’t store the messages.</p>
+<p>This website is hosted by Vercel. Like any web host, Vercel and Supabase may keep technical logs for a while, with things like internet addresses and times.</p>
+
+<h2>The leaderboard, if you join it</h2>
+<p>Nothing here is sent before you pick a nickname. After that, your browser sends the following to our database at Supabase, where we can read it:</p>
+<ul>
+  <li>your nickname, and a random number that stands for you</li>
+  <li>your total steps for each day since the start of last month, which includes steps from Health if you allowed that</li>
+  <li>while you’re on a walk, its steps and when it started. We check the start time but don’t keep it, and the live count is removed when the walk ends</li>
+  <li>your time zone, so your day ends at the right moment</li>
+  <li>the groups you’re in, and the people you hide or report.</li>
+</ul>
+<p>Other people on the board see your nickname, your steps today, yesterday, this week and this month, and the steps of a walk you’re on now. They never see when you walked. In <strong>Groups and settings</strong> you can stop showing yourself to everyone.</p>
+<p>This is kept until you delete it. Choose <strong>Leaderboard</strong>, <strong>Groups and settings</strong>, then <strong>Delete me from the leaderboard</strong>. Everything about you there is deleted straight away. Do this before you clear your browser, because your place is tied to it.</p>
+
+<h2>What we never do</h2>
+<p>We don’t sell your data, use it for ads or research, or give it to anyone apart from Supabase and Vercel, who run the servers for us. That includes everything from Health.</p>
+
+<h2>Changing your mind</h2>
+<p>To stop the app reading your steps, open Settings on your iPhone, then Pocket Steps. For Health, open the Health app, tap your picture, then Apps.</p>
+
+<h2>Questions</h2>
+<p>Ask us on the <a href="../support/#contact">help page</a>. If this policy changes, the new version will be here with a new date.</p>
+<p>Last changed on 28 December 2026.</p>
+</main>
+</body>
+</html>

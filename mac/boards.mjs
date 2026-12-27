@@ -182,7 +182,7 @@ export async function openBoards({
 
     /** Told about every change to the walk. */
     follow(walk) {
-      if (!walk || walk === current || !UUID.test(walk.id)) return;
+      if (!walk || walk.pretend || walk === current || !UUID.test(walk.id)) return;
       const hasEnded = walk.ended && !(current?.id === walk.id && current.ended);
       current = walk;
       if (walk.day && walk.today !== null) addDays({ [walk.day]: walk.today });
@@ -217,12 +217,13 @@ export async function openBoards({
     async read({ group, period = 'today' } = {}) {
       if (!this.isJoined) return { me: null };
       if (!PERIODS.includes(period) || (group && !UUID.test(group))) throw new Refusal('That board doesn’t exist.');
-      const [people, groups, dates, rows, walking] = await Promise.all([
+      const [people, groups, dates, rows, walking, hidden] = await Promise.all([
         token().then((it) => request('/rest/v1/people?select=nickname,is_global', { method: 'GET', token: it })),
         call('my_groups'),
         call('board_dates', { period }),
         group ? call('group_board', { group_id: group, period }) : call('global_board', { period }),
         group ? null : call('walking_now'),
+        call('hidden_count'),
       ]);
       return {
         me: { nickname: people[0]?.nickname ?? account?.nickname, isGlobal: people[0]?.is_global ?? true, isPaused: isPaused() },
@@ -230,9 +231,15 @@ export async function openBoards({
         dates: { first: dates[0].first_day, last: dates[0].last_day },
         rows: rows.map((r) => ({ place: r.place, nickname: r.nickname, live: r.live, steps: r[period], isMe: r.is_me })),
         walking,
+        hidden,
       };
     },
 
+    /** Takes someone off every board this person looks at. */
+    hide: (nickname) => call('hide_person', { nickname: String(nickname) }),
+    showEveryone: () => call('show_everyone'),
+    /** `reason` is nickname or steps. It hides them too. */
+    report: (nickname, reason) => call('report_person', { nickname: String(nickname), reason: String(reason) }),
     setGlobal: (isGlobal) => call('set_global', { is_global: isGlobal === true }),
     async createGroup(name) {
       const [made] = await call('create_group', { name: clean(name, 40, 'Give your group a name.') });

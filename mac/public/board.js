@@ -23,9 +23,8 @@ const order = new Intl.PluralRules('en', { type: 'ordinal' });
 const placeName = (place) => `${number.format(place)}${{ one: 'st', two: 'nd', few: 'rd' }[order.select(place)] ?? 'th'}`;
 /** Said where the person is looking. */
 const say = (problem) => {
-  const isInPanel = $('board').matches(':popover-open');
-  set('groups-problem', isInPanel ? problem : '');
-  set('board-problem', isInPanel ? '' : problem);
+  const panel = ['groups', 'person'].find((name) => $(name === 'groups' ? 'board' : name).matches(':popover-open'));
+  for (const place of ['groups', 'person', 'board']) set(`${place}-problem`, place === (panel ?? 'board') ? problem : '');
 };
 
 async function refresh() {
@@ -81,9 +80,29 @@ function row({ place, nickname, live, steps, isMe }) {
   text.textContent = nickname;
   name.append(text);
   if (isMe) name.append(' (you)');
+  else {
+    const more = document.createElement('button');
+    more.type = 'button';
+    more.className = 'more';
+    more.dataset.nickname = nickname;
+    more.setAttribute('aria-label', `Hide or report ${nickname}`);
+    more.textContent = '···';
+    more.addEventListener('click', () => openPerson(nickname));
+    name.append(more);
+  }
   cell(live === null ? '' : number.format(live), 'now');
   cell(number.format(steps), 'steps');
   return line;
+}
+
+/** Someone else on the board. */
+let person = '';
+function openPerson(nickname) {
+  person = nickname;
+  set('person-name', nickname);
+  set('person-problem', '');
+  $('board').hidePopover();
+  $('person').showPopover();
 }
 
 function render() {
@@ -105,7 +124,9 @@ function render() {
 
   set('board-caption', caption());
   set('steps-name', { today: 'Today', yesterday: 'Yesterday', week: 'Week', month: 'Month' }[period]);
+  const focused = document.activeElement?.dataset.nickname;
   $('rows').replaceChildren(...shown.rows.map(row));
+  if (focused) [...$('rows').querySelectorAll('.more')].find((it) => it.dataset.nickname === focused)?.focus();
   $('table').hidden = shown.rows.length === 0;
 
   const own = shown.groups.find((g) => g.id === group);
@@ -135,6 +156,8 @@ function render() {
     set('own-name', own.name);
   }
   $('global').checked = me.isGlobal;
+  $('hidden-people').hidden = !shown.hidden;
+  set('show-everyone', shown.hidden === 1 ? 'Show the person you’ve hidden' : `Show the ${number.format(shown.hidden ?? 0)} people you’ve hidden`);
   if (document.activeElement !== $('rename-to')) $('rename-to').value = me.nickname;
 }
 
@@ -206,6 +229,18 @@ for (const id of ['copy', 'copy-invite']) {
   });
 }
 
+for (const [id, action, reason] of [['hide', 'hide'], ['report-nickname', 'report', 'nickname'], ['report-steps', 'report', 'steps']]) {
+  $(id).addEventListener('click', async () => {
+    if (!(await act($('person-actions'), action, { nickname: person, reason }))) return;
+    $('person').hidePopover();
+    say(action === 'hide' ? `You won’t see ${person} any more.` : `Thanks. ${person} is reported, and hidden from you.`);
+    focusBoard();
+  });
+}
+$('show-everyone').addEventListener('click', async () => {
+  if (await act($('hidden-people'), 'show-everyone', {})) $('groups-title').focus();
+});
+
 $('keep').addEventListener('click', () => act($('paused'), 'keep', {}));
 
 /** Things that can't be undone ask once more, in place. */
@@ -247,7 +282,10 @@ export function startBoard(grow) {
   onGrow = grow;
   onView((view) => {
     if (view === 'leaderboard') refresh();
-    else $('groups').hidden = true;
+    else {
+      $('groups').hidden = true;
+      $('person').hidePopover();
+    }
   });
 }
 setInterval(() => {

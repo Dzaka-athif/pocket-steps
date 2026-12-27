@@ -1,0 +1,23 @@
+/* Pages to read. The colors and type of page.css, without the landscape. */
+:root { color-scheme: dark; --night: #050712; --ink: #f4f6ff; --quiet: #a9b2d6; --blue: #8fa6ff; }
+* { box-sizing: border-box; margin: 0; }
+html { background: var(--night); }
+body {
+  max-width: 44rem;
+  margin-inline: auto;
+  padding: clamp(1rem, 3svh, 2.25rem) clamp(1.25rem, 4vw, 3.5rem) 6rem;
+  color: var(--quiet);
+  font: 1.0625rem/1.6 -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+}
+nav { display: flex; flex-wrap: wrap; gap: 0 1.5rem; margin-bottom: clamp(2rem, 8svh, 5rem); }
+nav a { display: flex; align-items: center; min-height: 2.75rem; font-weight: 600; text-decoration: none; }
+nav [aria-current] { color: var(--ink); }
+h1 { color: var(--ink); font-size: clamp(2.25rem, 7vw, 3.5rem); line-height: 1.05; letter-spacing: -0.04em; text-wrap: balance; }
+h2 { margin-top: 2.75rem; color: var(--ink); font-size: 1.375rem; line-height: 1.25; letter-spacing: -0.02em; }
+p, ul, ol { margin-top: 0.75rem; text-wrap: pretty; }
+h1 + p { margin-top: 1.25rem; color: var(--ink); font-size: 1.25rem; }
+ul, ol { padding-inline-start: 1.25rem; }
+li + li { margin-top: 0.5rem; }
+strong { color: var(--ink); font-weight: 600; }
+a { color: var(--blue); }
+:focus-visible { outline: 2px solid var(--blue); outline-offset: 3px; border-radius: 0.25rem; }

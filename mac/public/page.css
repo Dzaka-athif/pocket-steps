@@ -150,6 +150,12 @@ footer button { font-size: 0.875rem; }
 .panel dl { display: grid; gap: 0.375rem; margin-block: 0.5rem 0.75rem; padding-top: 0.75rem; border-top: 1px solid #2a3357; }
 .panel dl div { display: flex; justify-content: space-between; gap: 1rem; }
 .panel dd { color: var(--ink); font-size: 0.875rem; }
+.links a { display: inline-block; min-height: 2.75rem; margin-inline-end: 1.25rem; padding-block: 0.625rem; color: var(--blue); text-decoration: none; pointer-events: auto; }
+.panel .links { margin-bottom: -0.5rem; font-size: 1rem; }
+footer .links { font-size: 0.875rem; }
+footer .links a { color: var(--quiet); }
+#person h2 { overflow-wrap: anywhere; }
+#person-actions { margin-block: 0.5rem; }
 
 /* The menu. Away from the walk, it also carries the count. */
 header { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem 1.5rem; min-height: 2rem; }
@@ -270,6 +276,11 @@ fieldset :focus-visible + span { outline: 2px solid var(--blue); outline-offset:
 .sheet .place { width: 1%; padding-inline-start: 0; color: var(--quiet); }
 .sheet .name { max-width: 0; width: 60%; overflow: hidden; text-align: start; text-overflow: ellipsis; }
 .sheet .steps, .sheet .me .name { font-weight: 600; }
+/* A long name gives way, never the button beside it. */
+.sheet .name span { display: inline-block; max-width: calc(100% - 3.25rem); overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; }
+/* Quiet, and big enough to press. */
+.sheet .more { min-width: 2.75rem; min-height: 2.75rem; margin: -0.75rem 0; color: var(--quiet); letter-spacing: 0.05em; text-align: center; vertical-align: middle; }
+.sheet .more:focus-visible { outline-offset: -4px; }
 .sheet thead .steps { font-weight: 400; }
 .sheet tbody .now { color: var(--ember); font-weight: 600; }
 .sheet tbody tr { background: linear-gradient(#1b2757, #1b2757) 0 calc(100% - 0.0625rem) / calc(var(--share) * 100%) 0.1875rem no-repeat; }
@@ -306,7 +317,7 @@ button.main { flex: none; min-height: 3.25rem; padding: 0 1.75rem; border-radius
 .board .check input { width: 1.125rem; height: 1.125rem; margin: 0; accent-color: var(--blue); }
 
 @media (hover: hover) and (pointer: fine) {
-  button:hover, nav a:hover, fieldset label:hover { color: var(--ink); }
+  button:hover, nav a:hover, .links a:hover, fieldset label:hover { color: var(--ink); }
   button.main:hover { background: #fff; color: var(--night); }
   .pager button:enabled:hover, #back:hover { background: rgb(143 166 255 / 0.26); }
   .land, #land { cursor: grab; }

@@ -155,7 +155,8 @@ function renderWalk(walk, now) {
   $('count').classList.toggle('one', steps.startsWith('1'));
   $('walk').classList.toggle('short', steps.length < 6);
   $('walk').classList.toggle('long', steps.length > 6);
-  set('unit', walk.ended ? 'Steps in your last walk' : 'Steps this walk');
+  const what = walk.pretend ? 'Pretend steps' : 'Steps';
+  set('unit', `${what} ${walk.ended ? 'in your last walk' : 'this walk'}`);
 
   const isStalled = !isMoving && sinceSteps > NO_STEPS_MS;
   let status = 'Live, no new steps yet';
@@ -241,6 +242,8 @@ function render() {
   $('options').hidden = !state?.paired || isPairing;
   $('leaderboard').hidden = !state?.hasLeaderboard;
   $('past').hidden = !state?.hasHistory;
+  // Once there's a menu for them, they're in Options.
+  $('links').hidden = !place.hasPages || !$('options').hidden;
   $('float').hidden = !canFloat || (!small && $('options').hidden);
   $('waiting').hidden = showsWalk || !state || !serverUp || view !== 'walk';
 
@@ -288,6 +291,7 @@ function hear(now) {
   previous = next;
 }
 set('privacy', place.privacy);
+for (const it of document.querySelectorAll('.links')) it.hidden = !place.hasPages;
 listen({ onUp: up, onDown: down, onState: hear });
 setInterval(render, 500);
 

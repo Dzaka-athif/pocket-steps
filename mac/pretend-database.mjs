@@ -37,6 +37,7 @@ export async function startPretendDatabase({ people = PEOPLE } = {}) {
   const groups = [];
   let me = null;
   let refreshToken = null;
+  const unseen = new Set();
   let answerWith = null; // set to a status to pretend it's broken
 
   const refuse = (message) => Object.assign(new Error(message), { status: 400, code: 'P0001' });
@@ -50,7 +51,7 @@ export async function startPretendDatabase({ people = PEOPLE } = {}) {
       const last = dateHere(p === 'today' ? 0 : 1); // only finished days count in the others
       return [p, [...days].reduce((sum, [day, steps]) => sum + (day >= first && day <= last ? steps : 0), 0)];
     }));
-    const all = others.map(([nickname, now, ...counts]) => ({
+    const all = others.filter(([nickname]) => !unseen.has(nickname)).map(([nickname, now, ...counts]) => ({
       nickname, live: now, is_me: false, ...Object.fromEntries(PERIODS.map((p, i) => [p, counts[i]])),
     }));
     all.push({ nickname: me?.nickname, live, is_me: true, ...mine });
@@ -84,12 +85,20 @@ export async function startPretendDatabase({ people = PEOPLE } = {}) {
     },
     global_board: ({ period }) => rows(period, people).filter((row) => me.is_global || !row.is_me),
     group_board: ({ period }) => rows(period, []),
+    hidden_count: () => unseen.size,
+    show_everyone: () => unseen.clear(),
+    hide_person({ nickname }) {
+      if (!people.some(([name]) => name === nickname)) throw refuse('That person isn’t here any more');
+      unseen.add(nickname);
+    },
+    report_person: ({ nickname }) => calls.hide_person({ nickname }),
     walking_now: () => people.filter(([, now]) => now !== null).length + (live === null ? 0 : 1),
     delete_me() {
       me = null;
       days.clear();
       live = null;
       groups.length = 0;
+      unseen.clear();
     },
   };
 

@@ -35,6 +35,7 @@ export function parseMessage(line) {
     sampleAt: optional(m.sampleAt),
     endedAt: optional(m.endedAt),
     background: m.background === true,
+    pretend: m.pretend === true, // from a device that can't count, to show how it works
   };
 }
 
@@ -64,6 +65,7 @@ export function startWalk(m, now) {
   return {
     id: m.session,
     startedAt: m.startedAt,
+    pretend: m.pretend === true,
     steps: 0,
     today: null,
     day: null,

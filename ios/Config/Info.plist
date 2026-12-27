@@ -13,6 +13,9 @@
 			</array>
 		</dict>
 	</array>
+	<!-- Everything is encrypted with what iOS itself provides (CryptoKit and TLS). -->
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
 	<key>UIUserInterfaceStyle</key>
 	<string>Dark</string>
 	<key>NSBonjourServices</key>

@@ -7,6 +7,7 @@ Shows your iPhone's live step count in a browser tab on any computer while the p
 - `mac/` holds the page itself, and a small server that shows it on a Mac over your own Wi-Fi instead.
 - `demo/` is the page with pretend steps, at https://pocket-steps.vercel.app/demo/.
 - `supabase/` holds the leaderboard's tables and rules.
+- `store/` holds everything for the App Store: the texts, the pictures and what to do in which order.
 
 ## Set up the iPhone app (once)
 
@@ -85,6 +86,7 @@ Click **Leaderboard** on the page, pick a nickname and you're in. There's no ema
 - **Yesterday**, **Week** (Monday to Sunday) and **Month** only count days that have finished where that person lives. On a Monday you see last week's result, and on the 1st last month's.
 - Others see your nickname, your steps for each period and the walk you're on, but not when you walked. In **Groups and settings** you can hide from the global board or delete yourself.
 - Nothing is sent before you join. After that, this Mac sends your total for each day of this month and last month, the steps and start of the walk you're on, and your time zone. When you walked isn't kept.
+- **···** beside a name hides that person from you or reports them. Offensive names are refused. Three reports from accounts older than a day take someone off every board until you've looked: see **Reports** in [store/README.md](store/README.md).
 - The motion sensor remembers 7 days. To add the rest, open **History** in the iPhone app and tap **Allow steps and workouts from Health**. Steps typed into Health by hand don't count.
 - Your place is tied to the browser you joined in, or to the Mac, in `~/Library/Application Support/Pocket Steps/leaderboard.json`. If that's cleared, you start again with a new nickname. The website and the Mac count as two people, so join in only one of them. If someone else's iPhone is paired with your browser, their steps aren't sent until you say so.
 
@@ -113,6 +115,7 @@ The code lives in `mac/pairing.mjs`, `ios/PocketSteps/PairedMac.swift` and `ios/
 The iPhone and the page each make a new P-256 key pair and swap the public halves. Both work out the same keys from them, one for each direction. The code holds a random secret that seals the swap and works for 5 minutes, and a fingerprint of the page's public half. So nobody who sees the code can pose as the page, and a photo of it is no use afterwards. Messages are sealed with AES-GCM and numbered, so an old one can't be played again.
 
 - Supabase Realtime carries the messages and doesn't store them. It sees scrambled bytes, a random channel name, when they were sent and from which internet address, but not your steps or the keys.
+- New steps are sent at once while someone is looking at the page. When its tab has been behind another one for a minute, they come about every 10 seconds instead, because the free server passes on a limited number of messages a month. The small window counts as looking.
 - The browser keeps the keys, your past year and your last walk in its own storage. The keys can't be read out of it, but anyone who uses your browser can open the page. Clearing the site's data forgets the iPhone.
 - On the iPhone, the keys are in the Keychain and never leave the phone.
 
@@ -124,7 +127,7 @@ The look is described in [BRAND.md](BRAND.md). Read it before changing the page 
 
 ## Try it without a phone
 
-In `mac`, run `npm run demo` and open http://localhost:4757 for a pretend walk. It doesn't touch your real walks, your paired iPhone or the real leaderboard. Run the tests with `npm test`.
+In `mac`, run `npm run demo` and open http://localhost:4757 for a pretend walk. It doesn't touch your real walks, your paired iPhone or the real leaderboard. On a device that can't count steps, such as an iPad or the simulator, the app offers a pretend walk. It's never saved or put on the leaderboard. Run the tests with `npm test`.
 
 ## The website's build
 

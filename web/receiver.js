@@ -7,11 +7,13 @@ import { applyMessage, parseMessage, startWalk } from './walk.js';
 import { addToYear, emptyYear, recentDays, wholeYear } from './year.js';
 
 const CODE_MS = 5 * 60_000;
-const QUIET_MS = 15_000; // the iPhone says something at least every 5 seconds while it hears this page
-const HERE_MS = 5000;
+const QUIET_MS = 25_000; // the iPhone says something at least every 10 seconds while it hears this page
+const AWAY_MS = 60_000; // and at once when there are new steps, until nobody has looked for this long
 const OLD_WALK_MS = 12 * 60 * 60_000;
 const PERIODIC_MS = 2000;
 const PATIENCE_MS = 5000; // a short break in the connection isn't worth mentioning
+
+const optionalSeconds = (n) => (Number.isFinite(n) && n > 0 && n <= 600 ? n : 0);
 
 /**
  * `store` remembers things in this browser, `tell` lets other tabs know something changed.
@@ -28,6 +30,8 @@ export async function openReceiver({ project, store, onState, onUp, onDown, tell
   let isMaking = false;
   let heardAt = 0;
   let saidAt = 0;
+  let hereEvery = 5000; // the iPhone says how long it waits for an answer
+  let watchedAt = now();
   let publishedAt = 0;
   let handling = Promise.resolve();
   const repeats = new Set();
@@ -78,7 +82,7 @@ export async function openReceiver({ project, store, onState, onUp, onDown, tell
   const say = async (keys, message) => line.send(keys.channel, await seal(keys.fromPage, { ...message, seq: next() }));
   const sayHere = () => {
     saidAt = now();
-    return say(link, { type: 'here', history: year.id, last: lastSeq });
+    return say(link, { type: 'here', history: year.id, last: lastSeq, away: isHidden() });
   };
 
   // ---- Pairing
@@ -167,11 +171,12 @@ export async function openReceiver({ project, store, onState, onUp, onDown, tell
 
   const receive = (raw) => {
     if (!raw || !Number.isFinite(raw.seq)) return;
+    hereEvery = Math.max(5000, (optionalSeconds(raw.quiet) * 1000) / 3);
     // Numbers must keep rising for the iPhone too, even if this computer's clock went back.
     if (Number.isSafeInteger(raw.last)) sent = Math.max(sent, raw.last);
     if (raw.seq <= lastSeq) {
       // Old news. If the iPhone's clock went back, this tells it where the numbers were.
-      if (now() - saidAt >= HERE_MS) sayHere();
+      if (now() - saidAt >= 5000) sayHere();
       return;
     }
     lastSeq = raw.seq;
@@ -189,14 +194,17 @@ export async function openReceiver({ project, store, onState, onUp, onDown, tell
       // Not on a walk, so the ending got lost.
       if (walk && !walk.ended) keepWalk({ ...walk, ended: true, endedAt: walk.lastMessageAt });
     } else followWalk(m);
-    if (isBack || m.type === 'history' || now() - saidAt >= HERE_MS) sayHere();
+    if (isBack || m.type === 'history' || now() - saidAt >= hereEvery) sayHere();
     publish();
   };
   const followWalk = (m) => {
     if (walk && walk.id !== m.session && m.type === 'end' && m.startedAt < walk.startedAt) return;
     const before = walk?.id === m.session ? walk : startWalk(m, (m.type === 'end' && m.endedAt) || now());
     const after = applyMessage(before, m, now());
-    if (after) keepWalk(after);
+    if (!after) return;
+    // Steps come in less often while nobody looks, which isn't the wait this measures.
+    const isAway = now() - watchedAt > AWAY_MS - 10_000;
+    keepWalk(isAway ? { ...after, longestStepGapMs: before.longestStepGapMs } : after);
   };
   const keepWalk = (after) => {
     walk = after;
@@ -223,6 +231,9 @@ export async function openReceiver({ project, store, onState, onUp, onDown, tell
     'join-group': ({ invite }) => boards.joinGroup(invite),
     'leave-group': ({ group }) => boards.leaveGroup(group),
     delete: () => boards.deleteMe(),
+    hide: ({ nickname }) => boards.hide(nickname),
+    'show-everyone': () => boards.showEveryone(),
+    report: ({ nickname, reason }) => boards.report(nickname, reason),
     keep: () => boards.keep(),
   };
   const sorry = (error) => {
@@ -264,11 +275,16 @@ export async function openReceiver({ project, store, onState, onUp, onDown, tell
       if (link) publish();
       else await showCode();
     }),
-    hurry: () => line.hurry(),
+    /** Someone is looking again, or this computer is back online. */
+    hurry() {
+      line.hurry();
+      if (link && !isHidden() && line.isUp) sayHere();
+    },
     tick() {
+      if (!isHidden()) watchedAt = now();
       line.tick();
       const quiet = now() - heardAt;
-      if (link && quiet > 8000 && quiet < 20_000) line.check();
+      if (link && quiet > 12_000 && quiet < 25_000) line.check();
       if ((link || code) && downSince !== null && !saysDown && now() - downSince > PATIENCE_MS) {
         saysDown = true;
         onDown();

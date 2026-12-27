@@ -21,6 +21,8 @@ struct StepMessage: Codable, Sendable {
     var sampleAt: Double?
     var endedAt: Double?
     var background: Bool?
+    /// Made-up steps, from a device that can't count them.
+    var pretend: Bool?
     /// The past year: total steps for each day, and workouts.
     var days: [String: Int]?
     /// Steps in each of the 24 hours of those days.
@@ -31,6 +33,8 @@ struct StepMessage: Codable, Sendable {
     var id: String?
     /// The highest number heard from the web page.
     var last: Int?
+    /// How many seconds without an answer until this iPhone takes the web page to be closed.
+    var quiet: Int?
 }
 
 extension Date {

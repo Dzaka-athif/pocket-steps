@@ -145,8 +145,78 @@ begin
   perform public.delete_me();
 end $$;
 
+-- Names, hiding and reporting. Ben is back.
+reset role;
+insert into auth.users (id) values ('00000000-0000-0000-0000-00000000000b');
+set local role authenticated;
+do $$
+declare
+  ann uuid := '00000000-0000-0000-0000-00000000000a';
+  ben uuid := '00000000-0000-0000-0000-00000000000b';
+  today date := (now() at time zone 'UTC')::date;
+  bad text;
+begin
+  perform pg_temp.act_as(ben);
+  foreach bad in array array['Fuck', 'xXfuckerXx', 'f u c k', 'f.u.c.k', 'Sh1t', 'B!tch', 'Admin', 'Pocket Steps', 'ＦＵＣＫ'] loop
+    perform pg_temp.fails(format('select public.set_profile(%L, %L)', bad, 'UTC'), 'can''t be used');
+  end loop;
+  -- Real names and words that only look like one.
+  foreach bad in array array['Nazir', 'Therapist Jo', 'Pedometer fan', 'Peacock', 'Mass hits', 'Nigeria 1', 'Dick', '王芳', 'Ömer', '12345', 'Ben'] loop
+    perform public.set_profile(bad, 'UTC');
+  end loop;
+  perform pg_temp.fails($q$select public.create_group('Shit walkers')$q$, 'can''t be used');
+  perform public.save_steps(jsonb_build_object(today, 500));
+
+  perform pg_temp.act_as(ann);
+  assert exists (select 1 from public.global_board() where nickname = 'Ben'), 'Ben isn''t on the board to begin with';
+  perform pg_temp.fails($q$select public.hide_person('Ann')$q$, 'isn''t here');
+  perform pg_temp.fails($q$select public.hide_person('Nobody at all')$q$, 'isn''t here');
+  perform public.hide_person('ben');
+  perform public.hide_person('Ben'); -- twice is fine
+  assert not exists (select 1 from public.global_board() where nickname = 'Ben'), 'Ben is hidden but still there';
+  assert public.hidden_count() = 1, 'Wrong number of hidden people';
+  perform public.show_everyone();
+  assert exists (select 1 from public.global_board() where nickname = 'Ben'), 'Ben didn''t come back';
+  perform pg_temp.fails($q$select public.report_person('Ben', 'other')$q$, 'reason');
+  perform public.report_person('Ben', 'steps');
+  perform public.report_person('Ben', 'steps');
+  assert not exists (select 1 from public.global_board() where nickname = 'Ben'), 'Ann still sees who she reported';
+  perform pg_temp.fails('select * from public.reports', 'permission denied');
+  perform pg_temp.fails('select * from public.unseen', 'permission denied');
+  perform pg_temp.fails('update public.people set is_hidden = false', 'permission denied');
+  perform pg_temp.fails(format('select public.is_unseen(%L)', ben), 'permission denied');
+end $$;
+
 reset role;
 do $$ begin
+  assert (select count(*) from public.reports) = 1, 'A repeated report was kept twice';
+  assert not (select is_hidden from public.people where nickname = 'Ben'), 'One report was enough to hide Ben';
+end $$;
+insert into auth.users (id) select ('00000000-0000-0000-0000-0000000000f' || n)::uuid from generate_series(1, 3) n;
+insert into public.people (id, nickname, time_zone, created_at)
+  select ('00000000-0000-0000-0000-0000000000f' || n)::uuid, 'Reporter ' || n, 'UTC', now() - make_interval(days => case n when 3 then 0 else 2 end)
+  from generate_series(1, 3) n;
+do $$
+declare n integer;
+begin
+  -- Ann is new, and so is the third. Two older accounts aren't three.
+  for n in 1..3 loop
+    perform pg_temp.act_as(('00000000-0000-0000-0000-0000000000f' || n)::uuid);
+    perform public.report_person('Ben', 'nickname');
+  end loop;
+  assert not (select is_hidden from public.people where nickname = 'Ben'), 'New accounts were enough to hide Ben';
+  update public.people set created_at = now() - interval '2 days' where nickname = 'Reporter 3';
+  perform public.report_person('Ben', 'steps');
+  assert (select is_hidden from public.people where nickname = 'Ben'), 'Three reports didn''t hide Ben';
+  assert not exists (select 1 from public.global_board() where nickname = 'Ben'), 'Everyone still sees Ben';
+  perform pg_temp.act_as('00000000-0000-0000-0000-00000000000b');
+  assert exists (select 1 from public.global_board() where is_me), 'Ben is missing from his own board';
+  perform public.delete_me();
+end $$;
+
+do $$ begin
+  assert not exists (select 1 from public.reports), 'Deleting an account left reports behind';
+  assert not exists (select 1 from public.unseen where unseen_id = '00000000-0000-0000-0000-00000000000b'), 'Deleting an account left a hidden person behind';
   assert not exists (select 1 from public.live where person_id = '00000000-0000-0000-0000-00000000000b'), 'Deleting an account left walks behind';
   assert not exists (select 1 from public.days where person_id = '00000000-0000-0000-0000-00000000000b'), 'Deleting an account left days behind';
   assert not exists (select 1 from public.members where person_id = '00000000-0000-0000-0000-00000000000b'), 'Deleting an account left a membership behind';

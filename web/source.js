@@ -12,9 +12,10 @@ export const words = {
   openHelp: 'It connects by itself when it’s online.',
   privacy: 'Encrypted between your iPhone and this browser, so our server can’t read it. Your history stays on your iPhone and this computer.',
   getIt: location.origin,
+  hasPages: true, // privacy and help
 };
 export const hasDemo = true;
-export const lateMs = 9000; // the iPhone sends something at least every 4 seconds
+export const lateMs = 14_000; // the iPhone sends something at least every 10 seconds
 
 // The other views may ask for something before the page listens.
 let begin;
@@ -35,7 +36,8 @@ async function start(handlers) {
     tell: (what) => tabs.postMessage(what),
     // Tabs share one account, and each sign-in token works once.
     alone: (run) => (navigator.locks ? navigator.locks.request('pocket-steps account', run) : run()),
-    isHidden: () => document.hidden,
+    // The small window counts as looking.
+    isHidden: () => document.hidden && !globalThis.documentPictureInPicture?.window,
     log: console.warn,
     ...handlers,
   });

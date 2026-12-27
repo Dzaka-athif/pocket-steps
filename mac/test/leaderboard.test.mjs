@@ -198,3 +198,29 @@ test('only the page on this Mac can use it', async () => {
     await rm(dir, { recursive: true });
   }
 });
+
+test('hides and reports people, and brings them back', () =>
+  withBoard(async ({ board, database }) => {
+    await board.join('Ana');
+    const names = async () => (await board.read()).rows.map((row) => row.nickname);
+    assert.ok((await names()).includes('Sam'));
+    await board.hide('Sam');
+    await board.report('Priya', 'steps');
+    assert.deepEqual(database.requests.find((r) => r.path.endsWith('/report_person')).body, { nickname: 'Priya', reason: 'steps' });
+    assert.ok(!(await names()).some((name) => name === 'Sam' || name === 'Priya'));
+    assert.equal((await board.read()).hidden, 2);
+    await assert.rejects(board.hide('Nobody'), /isn’t here/);
+    await board.showEveryone();
+    assert.ok((await names()).includes('Sam'));
+    assert.equal((await board.read()).hidden, 0);
+  }));
+
+test('a pretend walk never reaches the leaderboard', () =>
+  withBoard(async ({ board, database }) => {
+    await board.join('Ana');
+    const before = sent(database).length;
+    board.follow(walkOf({ pretend: true, steps: 5000, today: null, day: null }));
+    board.follow(walkOf({ pretend: true, steps: 5000, today: null, day: null, ended: true, endedAt: Date.now() }));
+    await new Promise((r) => setTimeout(r, 80));
+    assert.equal(sent(database).length, before);
+  }));

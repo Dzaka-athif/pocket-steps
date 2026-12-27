@@ -329,3 +329,43 @@ test('a hidden tab without an iPhone lets go, and shows a new code when you’re
   await phone.send(walkOf());
   await phone.until(() => page.state.walk);
 });
+
+test('answers the iPhone only as often as it needs, and says when nobody is looking', async () => {
+  const { openPage, openPhone } = await setup();
+  let skew = 0;
+  let isHidden = false;
+  const page = await openPage(memoryStore(), { now: () => Date.now() + skew, isHidden: () => isHidden });
+  const phone = await openPhone();
+  await phone.pair(page.state.pairingLink);
+  const walk = walkOf();
+  const answers = () => phone.heard.filter((m) => m?.type === 'here');
+  const send = async (steps, after) => {
+    skew += after;
+    await phone.send({ ...walk, steps, quiet: 60 });
+    await phone.until(() => page.state.walk?.steps === steps);
+    await wait(40);
+  };
+  await send(100, 0);
+  const first = answers().length;
+  assert.equal(answers().at(-1).away, false);
+  for (let steps = 101; steps <= 106; steps++) await send(steps, 2600);
+  assert.equal(answers().length, first, 'answered sooner than every 20 seconds');
+  await send(110, 6000);
+  assert.equal(answers().length, first + 1);
+  assert.ok(page.state.walk.longestStepGapMs >= 5900);
+
+  // Behind another tab for a while, steps come every 10 seconds. That isn't a wait worth reporting.
+  isHidden = true;
+  for (let steps = 120; steps <= 180; steps += 10) await send(steps, 10_000);
+  assert.equal(answers().at(-1).away, true);
+  const longest = page.state.walk.longestStepGapMs;
+  await send(200, 20_000);
+  assert.equal(page.state.walk.longestStepGapMs, longest);
+
+  // Coming back asks for the count straight away.
+  const before = answers().length;
+  isHidden = false;
+  page.receiver.hurry();
+  await phone.until(() => answers().length > before);
+  assert.equal(answers().at(-1).away, false);
+});

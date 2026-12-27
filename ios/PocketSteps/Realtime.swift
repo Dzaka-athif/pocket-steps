@@ -96,7 +96,7 @@ final class Realtime: @unchecked Sendable {
     /// The other side went quiet. It may have closed, or this connection may have died
     /// without saying so, for example when changing from Wi-Fi to mobile data.
     func check() {
-        guard isOpen, waitingSince == nil, uptime() - beatAt > 5 else { return }
+        guard isOpen, waitingSince == nil, uptime() - beatAt > 8 else { return }
         beatAt = -.infinity
         tick()
     }

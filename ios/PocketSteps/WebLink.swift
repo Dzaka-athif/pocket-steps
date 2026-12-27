@@ -8,6 +8,8 @@ import Foundation
 final class WebLink: @unchecked Sendable {
     /// Where the page is.
     static let site = "pocket-steps.vercel.app"
+    static let privacy = URL(string: "https://\(site)/privacy/")!
+    static let help = URL(string: "https://\(site)/support/")!
 
     enum Status: Equatable, Sendable {
         case unpaired
@@ -34,6 +36,8 @@ final class WebLink: @unchecked Sendable {
         /// The newest past year it has, and the highest number it has seen.
         var history: String?
         var last: Int?
+        /// Nobody is looking at it: its tab is behind another one.
+        var away: Bool?
     }
 
     private let queue = DispatchQueue(label: "WebLink")
@@ -48,6 +52,8 @@ final class WebLink: @unchecked Sendable {
     private var seq = 0
     private var heardSeq = 0
     private var heardAt = -TimeInterval.infinity
+    /// When a page someone is looking at last answered.
+    private var watchedAt = -TimeInterval.infinity
     private var sentAt = -TimeInterval.infinity
     private var sentSteps: Int?
     private var sentType: StepMessage.Kind?
@@ -58,8 +64,8 @@ final class WebLink: @unchecked Sendable {
     /// How the last walk ended, or would end if the app closed now.
     private var lastWalk: StepMessage?
 
-    /// The page answers at least this often while it hears from this iPhone.
-    private let quietLimit: TimeInterval = 15
+    /// A page that said nothing for this long is closed. Pages are told, and answer three times as often.
+    private let quietLimit: TimeInterval = 60
     /// A page opened long after a walk doesn't need it any more.
     private let walkKept: TimeInterval = 12 * 60 * 60
 
@@ -165,9 +171,12 @@ final class WebLink: @unchecked Sendable {
             if message.type == .ping, let lastWalk, Date().milliseconds - (lastWalk.endedAt ?? 0) < walkKept * 1000 { message = lastWalk }
             guard let page, line.isReady(page.channel) else { return }
             let isHeard = (uptime() - heardAt) < quietLimit
-            let isNew = isHeard && (message.steps != sentSteps || message.type != sentType)
+            // New steps go at once while someone is looking. The server only passes on so many
+            // messages a month, so a tab in the background gets them less often.
+            let isWatched = (uptime() - watchedAt) < quietLimit
+            let isNew = isHeard && (message.type != sentType || (isWatched && message.steps != sentSteps))
             // A page says so when it opens, so there's no hurry until then.
-            let pause = !isHeard ? 60 : message.type == .update ? 2.9 : 5
+            let pause: TimeInterval = isHeard ? 8 : 60
             guard isNew || (uptime() - sentAt) >= pause else { return }
             sentAt = uptime()
             sentSteps = message.steps
@@ -190,6 +199,7 @@ final class WebLink: @unchecked Sendable {
     private func follow(_ page: PairedPage) {
         self.page = page
         heardAt = -.infinity
+        watchedAt = -.infinity
         heardSeq = 0
         sentAt = -.infinity
         pageYear = nil
@@ -218,7 +228,10 @@ final class WebLink: @unchecked Sendable {
         heardAt = uptime()
         // Numbers must keep rising, even if this iPhone's clock went back.
         if let last = message.last, last < 1 << 52 { seq = max(seq, last) }
-        if !wasHeard { sentAt = -.infinity }
+        let wasWatched = (uptime() - watchedAt) < quietLimit
+        if message.away != true { watchedAt = uptime() }
+        // Someone just opened it, or came back to it.
+        if !wasHeard || (!wasWatched && message.away != true) { sentAt = -.infinity }
         pageYear = message.history ?? ""
         showStatus()
         sendYear()
@@ -254,6 +267,7 @@ final class WebLink: @unchecked Sendable {
     private func say(_ message: StepMessage) {
         var message = numbered(message)
         message.last = heardSeq
+        message.quiet = Int(quietLimit)
         guard let page, let box = page.seal(message) else { return }
         line.send(box, on: page.channel)
     }
@@ -271,7 +285,8 @@ final class WebLink: @unchecked Sendable {
         timer.setEventHandler { [weak self] in
             guard let self else { return }
             line.tick()
-            if (8...20).contains(uptime() - heardAt) { line.check() }
+            // Finds out within seconds if the connection died, although the page answers less often.
+            if (10...70).contains(uptime() - heardAt) { line.check() }
             pairing?.hello()
             showStatus()
         }

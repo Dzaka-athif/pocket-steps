@@ -100,6 +100,7 @@
       </div>
       <p>Everyone can see your nickname, the walk you’re on, and your steps for today, yesterday, this week and this month. Whole days count, not only walks.</p>
       <p>Your total for each day since the start of last month is sent, but the times you walked aren’t kept. You can delete yourself at any time.</p>
+      <p>Offensive nicknames get removed.</p>
     </form>
     <div class="view-top" id="board-top" hidden>
       <p class="subject" id="board-name">Everyone</p>
@@ -150,6 +151,7 @@
     <div id="today-stat"><dt>Today</dt><dd id="today">–</dd></div>
   </dl>
   <dl class="stats" id="history-stats" hidden></dl>
+  <p class="links" id="links" hidden><a href="./privacy/">Privacy</a> <a href="./support/">Help</a></p>
   <div class="actions">
     <button id="groups" type="button" popovertarget="board" hidden>Groups and settings</button>
     <button id="float" type="button" hidden>Keep on top</button>
@@ -165,9 +167,10 @@
     <div><dt>Longest wait for new steps</dt><dd id="gap">–</dd></div>
   </dl>
   <p id="privacy"></p>
+  <p class="links" hidden><a href="./privacy/">Privacy</a> <a href="./support/">Help</a></p>
 </div>
 <section class="panel board" id="board" popover aria-labelledby="groups-title">
-  <h2 id="groups-title">Groups and settings</h2>
+  <h2 id="groups-title" tabindex="-1">Groups and settings</h2>
   <p class="view-problem" id="groups-problem" role="alert"></p>
   <div id="own-group" hidden>
     <p>Invite code for <strong id="own-name"></strong></p>
@@ -188,8 +191,19 @@
     <label for="rename-to">Your nickname</label>
     <div class="field"><input id="rename-to" maxlength="24" autocomplete="off" spellcheck="false" required><button type="submit">Save</button></div>
   </form>
+  <div id="hidden-people" hidden><button id="show-everyone" type="button"></button></div>
   <div id="global-field"><label class="check"><input id="global" type="checkbox"> Show me to everyone</label></div>
   <div><button id="delete" type="button">Delete me from the leaderboard</button></div>
+</section>
+<section class="panel board" id="person" popover aria-labelledby="person-name">
+  <h2 id="person-name" dir="auto"></h2>
+  <p class="view-problem" id="person-problem" role="alert"></p>
+  <div id="person-actions">
+    <button id="hide" type="button">Hide them from me</button>
+    <button id="report-nickname" type="button">Report the nickname</button>
+    <button id="report-steps" type="button">Report the steps</button>
+  </div>
+  <p>Reporting hides them from you too. They aren’t told.</p>
 </section>
 <p class="unseen" id="status" role="status"></p>
 <script type="module" src="./page.js"></script>

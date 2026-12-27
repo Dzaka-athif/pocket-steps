@@ -58,7 +58,7 @@ struct ContentView: View {
     private var history: some View {
         HistoryScreen(
             history: tracker.today.flatMap { today in tracker.history?.adding(today: today) } ?? tracker.history,
-            liveSteps: tracker.isWalking ? tracker.steps : nil,
+            liveSteps: tracker.isWalking && !tracker.isPretend ? tracker.steps : nil,
             allowHealth: tracker.canAskHealth ? { Task { await tracker.allowHealth() } } : nil,
             close: { withAnimation(.easeOut(duration: 0.3)) { showsHistory = false } }
         )
@@ -71,6 +71,7 @@ struct ContentView: View {
             startedAt: tracker.startedAt,
             endedAt: tracker.endedAt,
             isWalking: tracker.isWalking,
+            isPretend: tracker.isPretend,
             pace: tracker.pace,
             viewer: tracker.viewer,
             walkProblem: tracker.walkProblem,

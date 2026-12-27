@@ -64,6 +64,7 @@ export async function startServer({
   await chmod(logDir, 0o700);
   let writing = Promise.resolve();
   const record = (m, gap, now) => {
+    if (m.pretend) return;
     const file = path.join(logDir, `${m.session}.csv`);
     const delay = m.sampleAt === null ? '' : Math.round(now - m.sampleAt);
     const header =
@@ -234,6 +235,9 @@ export async function startServer({
     'join-group': ({ invite }) => leaderboard.joinGroup(invite),
     'leave-group': ({ group }) => leaderboard.leaveGroup(group),
     delete: () => leaderboard.deleteMe(),
+    hide: ({ nickname }) => leaderboard.hide(nickname),
+    'show-everyone': () => leaderboard.showEveryone(),
+    report: ({ nickname, reason }) => leaderboard.report(nickname, reason),
   };
   const pageServer = http.createServer(async (req, res) => {
     // Only answer to this Mac's own names, so other websites can't read your steps.

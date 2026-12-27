@@ -76,6 +76,7 @@ Your place is the big figure, standing on the horizon. Beside it, a table: place
 - Every period counts whole days, never only walks. Mixing the two would make the places unfair.
 - Your own row is bold and says "(you)", never just a color.
 - Say who can see what before someone joins, not after.
+- "···" beside a name opens a small panel to hide or report them. It stays quiet, and a long name is cut short before the dots are.
 - Leaving and deleting ask once more, in the button itself.
 
 ## History
@@ -109,9 +110,17 @@ No libraries. The landscape is about 11 KB compressed and should take under 2 ms
 - The tab title carries the state, since the page often sits behind other windows.
 - Say what happened and what to do next.
 
+## Pages to read
+
+Privacy and help use the same night, ink and type, in one narrow column without the landscape. Plain sentences and short sections, with the answer first.
+
+## The app icon
+
+The landscape at its simplest: four lines, orange on the peaks, blue in the valleys, a warm light behind. It has a darker version and a gray one for iOS to tint.
+
 ## Where it lives
 
-Mac, in `mac/public/`: `page.css` (colors, type, layout, sky), `landscape.js` (the hills, light and touch), `ground.js` (how the ground moves), `digits.js` (the rolling number), `float.js` (the small window), `views.js` (which view is open), `board.js` (the leaderboard), `history.js` (History), `periods.js` (its sums and words), `page.js` (states), `qr.js` (the pairing code), `grain.svg`, `icon.svg` and `icon-lost.svg`. The website uses the same files, with its own words in `web/source.js`.
+Mac, in `mac/public/`: `page.css` (colors, type, layout, sky), `landscape.js` (the hills, light and touch), `ground.js` (how the ground moves), `digits.js` (the rolling number), `float.js` (the small window), `views.js` (which view is open), `board.js` (the leaderboard), `history.js` (History), `periods.js` (its sums and words), `page.js` (states), `qr.js` (the pairing code), `grain.svg`, `icon.svg` and `icon-lost.svg`. The website uses the same files, with its own words in `web/source.js`, and its privacy and help pages in `web/pages/`. The app icon is drawn by `store/icon.py`.
 
 iPhone, in `ios/PocketSteps/`: `Theme.swift` (colors), `WalkScreen.swift` (layout and states), `HistoryScreen.swift` (History), `Period.swift` (its sums and words), `Sky.swift` (the light), `Landscape.swift` (the hills and touch), `Ground.swift` (how the ground moves), `LandscapeRenderer.swift` (drawing) and `LandscapeView.swift` (fingers and resting). The numbers in them match the web versions, so change both together.
 

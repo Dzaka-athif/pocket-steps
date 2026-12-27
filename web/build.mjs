@@ -1,5 +1,6 @@
 // Builds the website into web/dist: the real page from mac/public, which hears from your
-// iPhone over the internet, and in demo/ the same page with a pretend walk.
+// iPhone over the internet, in demo/ the same page with a pretend walk, and pages about
+// privacy and help.
 // Run with: node web/build.mjs
 
 import { cp, readFile, rm, writeFile } from 'node:fs/promises';
@@ -20,6 +21,9 @@ await copy({
   'source.js': 'source.js',
   'store.js': 'store.js',
   'tick.js': 'tick.js',
+  'pages.css': 'pages/pages.css',
+  'privacy/index.html': 'pages/privacy.html',
+  'support/index.html': 'pages/support.html',
   'demo/walk.js': '../mac/walk.mjs',
   'demo/source.js': '../demo/source.js',
   'demo/demo.css': '../demo/demo.css',
@@ -32,13 +36,13 @@ const swap = (from, to) => {
   html = html.replace(from, to);
 };
 swap('<p>Pocket Steps</p>', '<p>Pocket Steps <span class="note">Demo with pretend steps</span> <a class="note" href="../">Use the real one</a></p>');
-swap('</dl>\n  <div class="actions"', `</dl>
+swap('</dl>\n  <p class="links"', `</dl>
   <div class="skip" role="group" aria-label="Skip ahead in the demo">
     <span>Skip to</span>
     <button type="button" data-steps="995">1,000</button>
     <button type="button" data-steps="4995">5,000</button>
     <button type="button" data-steps="11995">12,000</button>
   </div>
-  <div class="actions"`);
+  <p class="links"`);
 swap('<link rel="stylesheet" href="./page.css">', '<link rel="stylesheet" href="./page.css">\n<link rel="stylesheet" href="./demo.css">');
 await writeFile(at('dist/demo/index.html'), html);

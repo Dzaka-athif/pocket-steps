@@ -28,6 +28,10 @@ final class WalkTracker: NSObject {
     /// This phone hasn't been asked for Health yet.
     private(set) var canAskHealth = false
 
+    /// An iPad has no step counter, so a walk there is made up, to show how the app works.
+    let isPretend = !CMPedometer.isStepCountingAvailable()
+
+    @ObservationIgnored private var pretending: Task<Void, Never>?
     @ObservationIgnored private let pedometer = CMPedometer()
     @ObservationIgnored private let health = HKHealthStore()
     @ObservationIgnored private var workout: HKWorkoutSession?
@@ -266,11 +270,6 @@ final class WalkTracker: NSObject {
     func startWalk() async {
         guard !isWalking else { return }
         walkProblem = nil
-        guard CMPedometer.isStepCountingAvailable() else {
-            walkProblem = "This device can't count steps."
-            return
-        }
-
         let start = Date()
         walkID = UUID().uuidString
         startedAt = start
@@ -284,6 +283,7 @@ final class WalkTracker: NSObject {
         lastNewSteps = .distantPast
         isWalking = true
 
+        if isPretend { return pretend() }
         await startWorkout(at: start)
         guard isWalking, startedAt == start else { return }
         countSteps(from: start)
@@ -292,6 +292,7 @@ final class WalkTracker: NSObject {
 
     func endWalk() {
         guard isWalking else { return }
+        pretending?.cancel()
         pedometer.stopUpdates()
         endedAt = Date()
         link.send(message(.end))
@@ -300,10 +301,26 @@ final class WalkTracker: NSObject {
         walkProblem = nil
         updatePace()
         stopWorkout()
-        if steps > 0, let startedAt, let endedAt {
+        if steps > 0, !isPretend, let startedAt, let endedAt {
             WalkStore.add(.init(kind: "Walk", start: startedAt.milliseconds.rounded(), seconds: endedAt.timeIntervalSince(startedAt).rounded(), steps: steps))
         }
         readHistory()
+    }
+
+    /// Steps in the small batches a real walk has. They never count towards a day.
+    private func pretend() {
+        pretending = Task { [weak self] in
+            while !Task.isCancelled {
+                self?.sendUpdate()
+                try? await Task.sleep(for: .seconds(2.6))
+                guard let self, !Task.isCancelled else { return }
+                steps += .random(in: 4...6)
+                cadence = 1.8
+                sampleAt = Date()
+                lastNewSteps = Date()
+                updatePace()
+            }
+        }
     }
 
     // MARK: Steps
@@ -336,6 +353,7 @@ final class WalkTracker: NSObject {
     }
 
     private func countToday() {
+        guard !isPretend else { return }
         let walk = walkID, now = Date(), before = steps, day = History.name(of: now)
         pedometer.queryPedometerData(from: Calendar.current.startOfDay(for: now), to: now) { @Sendable [weak self] data, _ in
             guard let count = data?.numberOfSteps.intValue else { return }
@@ -424,7 +442,8 @@ final class WalkTracker: NSObject {
             startedAt: startedAt?.milliseconds,
             sampleAt: sampleAt?.milliseconds,
             endedAt: endedAt?.milliseconds,
-            background: UIApplication.shared.applicationState == .background
+            background: UIApplication.shared.applicationState == .background,
+            pretend: isPretend ? true : nil
         )
     }
 
