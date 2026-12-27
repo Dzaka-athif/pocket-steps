@@ -29,6 +29,8 @@ struct StepMessage: Codable, Sendable {
     /// The walks counted here, and a name for this past year. Only the web page needs these.
     var walks: [History.Workout]?
     var id: String?
+    /// The highest number heard from the web page.
+    var last: Int?
 }
 
 extension Date {

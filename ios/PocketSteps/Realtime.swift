@@ -1,5 +1,10 @@
 import Foundation
 
+/// Seconds that only go forward, also while the phone sleeps or its clock is changed.
+func uptime() -> TimeInterval {
+    Double(clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW)) / 1_000_000_000
+}
+
 /// One connection to Supabase Realtime, which passes messages on and keeps none of them.
 /// It reconnects by itself. Everything here runs on `queue`.
 final class Realtime: @unchecked Sendable {
@@ -12,6 +17,7 @@ final class Realtime: @unchecked Sendable {
         let onJoin: () -> Void
         var isJoined = false
         var joinedBy: String?
+        var askedAt = uptime()
     }
 
     private let queue: DispatchQueue
@@ -22,10 +28,12 @@ final class Realtime: @unchecked Sendable {
     private var isOpen = false
     private var ref = 0
     private var tries = 0
-    private var retryAt = Date.distantPast
-    private var beatAt = Date.distantPast
-    /// Waiting for an answer to a beat, a join or the connection itself.
-    private var waitingSince: Date?
+    private var retryAt = -TimeInterval.infinity
+    private var beatAt = -TimeInterval.infinity
+    /// Waiting for an answer to a beat or the connection itself.
+    private var waitingSince: TimeInterval?
+    /// Nobody needs the connection.
+    private var emptySince: TimeInterval?
 
     /// Supabase hangs up after about a minute without one.
     private let beatEvery: TimeInterval = 25
@@ -46,9 +54,8 @@ final class Realtime: @unchecked Sendable {
     }
 
     func leave(_ name: String) {
-        guard channels.removeValue(forKey: name) != nil else { return }
-        if isOpen { push("realtime:\(name)", "phx_leave", [:]) }
-        if channels.isEmpty { drop() }
+        guard let channel = channels.removeValue(forKey: name), isOpen else { return }
+        push("realtime:\(name)", "phx_leave", [:], joinedBy: channel.joinedBy)
     }
 
     func send(_ box: String, on name: String) {
@@ -57,13 +64,18 @@ final class Realtime: @unchecked Sendable {
     }
 
     /// Call this about once a second.
-    func tick(at now: Date = Date()) {
+    func tick() {
+        let now = uptime()
         guard socket != nil else {
             if !channels.isEmpty, now >= retryAt { connect() }
             return
         }
-        if let waitingSince, now.timeIntervalSince(waitingSince) > answerLimit { return drop() }
-        if isOpen, now.timeIntervalSince(beatAt) > beatEvery {
+        // A moment later, so a last message gets out.
+        emptySince = channels.isEmpty ? emptySince ?? now : nil
+        if let emptySince, now - emptySince > 2 { return drop() }
+        if let waitingSince, now - waitingSince > answerLimit { return drop() }
+        if isOpen, channels.values.contains(where: { !$0.isJoined && now - $0.askedAt > answerLimit }) { return drop() }
+        if isOpen, now - beatAt > beatEvery {
             beatAt = now
             waitingSince = waitingSince ?? now
             push("phoenix", "heartbeat", [:])
@@ -74,18 +86,18 @@ final class Realtime: @unchecked Sendable {
     func hurry() {
         guard socket == nil else {
             // It may have died while iOS had the app paused. A beat finds out.
-            beatAt = .distantPast
+            beatAt = -.infinity
             return tick()
         }
-        retryAt = .distantPast
+        retryAt = -.infinity
         tick()
     }
 
     /// The other side went quiet. It may have closed, or this connection may have died
     /// without saying so, for example when changing from Wi-Fi to mobile data.
     func check() {
-        guard isOpen, waitingSince == nil, Date().timeIntervalSince(beatAt) > 5 else { return }
-        beatAt = .distantPast
+        guard isOpen, waitingSince == nil, uptime() - beatAt > 5 else { return }
+        beatAt = -.infinity
         tick()
     }
 
@@ -94,7 +106,7 @@ final class Realtime: @unchecked Sendable {
         let socket = session.webSocketTask(with: url)
         socket.maximumMessageSize = 1024 * 1024
         self.socket = socket
-        waitingSince = Date()
+        waitingSince = uptime()
         socket.resume()
         listen(to: socket)
         // Answered as soon as the connection is open.
@@ -104,7 +116,7 @@ final class Realtime: @unchecked Sendable {
                 if error != nil { return self.drop() }
                 self.isOpen = true
                 self.waitingSince = nil
-                self.beatAt = Date()
+                self.beatAt = uptime()
                 for name in self.channels.keys { self.join(name) }
             }
         }
@@ -138,7 +150,6 @@ final class Realtime: @unchecked Sendable {
         case "phx_reply" where ref == channel.joinedBy:
             guard payload?["status"] as? String == "ok" else { return drop() }
             channels[name]?.isJoined = true
-            waitingSince = nil
             tries = 0
             onChange()
             channel.onJoin()
@@ -152,7 +163,7 @@ final class Realtime: @unchecked Sendable {
     private func join(_ name: String) {
         guard isOpen else { return }
         channels[name]?.isJoined = false
-        waitingSince = waitingSince ?? Date()
+        channels[name]?.askedAt = uptime()
         // Numbered before it's sent, because the answer names this number.
         channels[name]?.joinedBy = String(ref + 1)
         push("realtime:\(name)", "phx_join", [
@@ -160,10 +171,10 @@ final class Realtime: @unchecked Sendable {
         ])
     }
 
-    private func push(_ topic: String, _ event: String, _ payload: [String: Any]) {
+    private func push(_ topic: String, _ event: String, _ payload: [String: Any], joinedBy: String? = nil) {
         ref += 1
         var message: [String: Any] = ["topic": topic, "event": event, "payload": payload, "ref": String(ref)]
-        if topic != "phoenix" { message["join_ref"] = channels[String(topic.dropFirst("realtime:".count))]?.joinedBy ?? String(ref) }
+        if topic != "phoenix" { message["join_ref"] = joinedBy ?? channels[String(topic.dropFirst("realtime:".count))]?.joinedBy ?? String(ref) }
         guard let data = try? JSONSerialization.data(withJSONObject: message), let text = String(data: data, encoding: .utf8) else { return }
         socket?.send(.string(text)) { _ in }
     }
@@ -175,7 +186,7 @@ final class Realtime: @unchecked Sendable {
         waitingSince = nil
         for name in channels.keys { channels[name]?.isJoined = false }
         tries += 1
-        retryAt = Date().addingTimeInterval(min(15, 0.5 * pow(2, Double(min(tries, 6)))) * .random(in: 0.75...1.25))
+        retryAt = uptime() + min(15, 0.5 * pow(2, Double(min(tries, 6)))) * .random(in: 0.75...1.25)
         onChange()
     }
 }

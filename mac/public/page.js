@@ -1,10 +1,10 @@
-import { startBoard } from './board.js';
+import { confirmFirst, startBoard } from './board.js';
 import { createDigits } from './digits.js';
 import { canFloat, openFloat } from './float.js';
 import { startHistory } from './history.js';
 import { createLandscape } from './landscape.js';
 import { qrPath, qrRows } from './qr.js';
-import { cancelPairing, hasDemo, lateMs, listen, startPairing, words as place } from './source.js';
+import { cancelPairing, disconnect, hasDemo, lateMs, listen, startPairing, words as place } from './source.js';
 import { onView, viewNow } from './views.js';
 
 const $ = (id) => document.getElementById(id);
@@ -112,6 +112,7 @@ function showCode(link) {
 
 function renderWaiting(isPairing) {
   land.setPace(0);
+  if (!state.walk) land.setSteps(0);
   phoneSeen ||= state.phoneConnected;
   let title, help;
   if (isPairing) {
@@ -236,6 +237,7 @@ function render() {
   $('stats').hidden = !showsWalk || view !== 'walk';
   $('check').hidden = !walk;
   $('pair').hidden = !serverUp;
+  $('disconnect').hidden = !serverUp || !disconnect;
   $('options').hidden = !state?.paired || isPairing;
   $('leaderboard').hidden = !state?.hasLeaderboard;
   $('past').hidden = !state?.hasHistory;
@@ -303,6 +305,11 @@ $('cancel').addEventListener('click', () => {
   isReplacing = false;
   render();
   $('options').focus();
+});
+
+confirmFirst('disconnect', 'Forget it and its history? Click again', async () => {
+  await disconnect();
+  $('panel').hidePopover();
 });
 
 $('float').addEventListener('click', async () => {

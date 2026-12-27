@@ -275,9 +275,9 @@ fieldset :focus-visible + span { outline: 2px solid var(--blue); outline-offset:
 .sheet tbody tr { background: linear-gradient(#1b2757, #1b2757) 0 calc(100% - 0.0625rem) / calc(var(--share) * 100%) 0.1875rem no-repeat; }
 .sheet .me { background-image: linear-gradient(var(--blue), var(--blue)); }
 #board-note { color: var(--quiet); }
-#board-note:not(:empty) { margin-top: 0.875rem; }
-#invite-friends, #copy-invite { min-height: 2.75rem; margin: 0.25rem -0.5rem 0; padding: 0 0.5rem; color: var(--blue); }
-:is(#invite-friends, #copy-invite):focus-visible { outline-offset: -2px; }
+#board-note:not(:empty), #paused { margin-top: 0.875rem; }
+#invite-friends, #copy-invite, #keep { min-height: 2.75rem; margin: 0.25rem -0.5rem 0; padding: 0 0.5rem; color: var(--blue); }
+:is(#invite-friends, #copy-invite, #keep):focus-visible { outline-offset: -2px; }
 .view select { min-height: 2.75rem; max-width: 18rem; margin-inline-start: -0.5rem; padding: 0 0.25rem; border: 0; border-radius: 0.5rem; background: none; color: var(--ink); font: inherit; letter-spacing: inherit; cursor: pointer; }
 .view option { background: #0c1126; font-size: 1rem; }
 

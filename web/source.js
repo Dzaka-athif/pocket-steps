@@ -16,9 +16,11 @@ export const words = {
 export const hasDemo = true;
 export const lateMs = 9000; // the iPhone sends something at least every 4 seconds
 
-let ready;
+// The other views may ask for something before the page listens.
+let begin;
+const ready = new Promise((done) => (begin = done));
 export function listen({ onUp, onDown, onState }) {
-  ready = start({ onUp, onDown, onState });
+  begin(start({ onUp, onDown, onState }));
   ready.catch((error) => {
     console.error(error);
     onDown();
@@ -33,10 +35,11 @@ async function start(handlers) {
     tell: (what) => tabs.postMessage(what),
     // Tabs share one account, and each sign-in token works once.
     alone: (run) => (navigator.locks ? navigator.locks.request('pocket-steps account', run) : run()),
+    isHidden: () => document.hidden,
     log: console.warn,
     ...handlers,
   });
-  tabs.onmessage = () => receiver.reload();
+  tabs.onmessage = ({ data }) => receiver.reload(data);
   addEventListener('online', () => receiver.hurry());
   document.addEventListener('visibilitychange', () => document.hidden || receiver.hurry());
   const worker = new Worker(new URL('./tick.js', import.meta.url));
@@ -49,6 +52,7 @@ export const startPairing = async () => {
   return true;
 };
 export const cancelPairing = async () => (await ready).cancelPairing();
-export const readHistory = async () => (await ready).readHistory().catch(() => null);
+export const disconnect = async () => (await ready).disconnect();
+export const readHistory = () => ready.then((it) => it.readHistory()).catch(() => null);
 export const readBoard = async (which) => (await ready).readBoard(which);
 export const changeBoard = async (action, body) => (await ready).changeBoard(action, body);

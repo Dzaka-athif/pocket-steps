@@ -33,8 +33,9 @@ export async function openBoards({
   sendEvery = SEND_EVERY_MS,
   timeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone,
   log = console.log,
+  changed = () => {}, // the account did, so other tabs should look again
 } = {}) {
-  // { refreshToken, nickname, timeZone } once joined.
+  // { refreshToken, nickname, timeZone, owner } once joined.
   const load = async () => {
     const saved = await store.load();
     return typeof saved?.refreshToken === 'string' ? { nickname: null, timeZone: null, ...saved } : null;
@@ -50,13 +51,22 @@ export async function openBoards({
   let sending = null;
   let lastRefusal = null;
   let stopped = false;
+  let owner = null; // whose steps these are now, when the browser knows
+  let deadToken = null;
 
+  // Tabs share the account, so each only writes what it changed. Sign-in tokens are only
+  // written while no other tab does.
   let saving = Promise.resolve();
-  const save = () => {
-    const now = account && { ...account };
-    saving = saving.catch(() => {}).then(() => store.save(now));
+  const write = (changes) => {
+    saving = saving.catch(() => {}).then(async () => {
+      account = { ...account, ...(await load()), ...changes };
+      await store.save(account);
+    });
     return saving;
   };
+  const save = (changes) => alone(() => write(changes));
+  /** Another person's iPhone was paired here. Their steps aren't this account's. */
+  const isPaused = () => Boolean(account?.owner && owner && account.owner !== owner);
 
   const request = async (route, { body, token, method = 'POST' } = {}) => {
     const response = await fetch(project.url + route, {
@@ -82,11 +92,11 @@ export async function openBoards({
     throw error;
   };
 
-  const keepSession = async (session) => {
+  /** Only inside `alone`. */
+  const keepSession = async (session, more) => {
     access = { token: session.access_token, until: Date.now() + (session.expires_in - 60) * 1000 };
-    account.refreshToken = session.refresh_token;
     // Each one works once, so save it before anything else can go wrong.
-    await save();
+    await write({ refreshToken: session.refresh_token, ...more });
   };
 
   const token = async () => {
@@ -100,6 +110,7 @@ export async function openBoards({
       .catch((error) => {
         if (!error.isFinal) throw error;
         // The account is gone, so offer joining again. The file stays until they do.
+        deadToken = account?.refreshToken;
         account = null;
         throw new Refusal('You’re not on the leaderboard any more. Join again.');
       })
@@ -145,7 +156,7 @@ export async function openBoards({
   };
   /** Never two at once, or an older count could arrive last. */
   const flush = () => {
-    if (!account?.nickname || stopped) return Promise.resolve();
+    if (!account?.nickname || isPaused() || stopped) return Promise.resolve();
     sending ??= sendAll()
       .catch(() => {}) // Offline. The timer tries again soon.
       .finally(() => (sending = null));
@@ -158,10 +169,7 @@ export async function openBoards({
     if (account.timeZone !== timeZone()) {
       const zone = timeZone();
       await call('set_profile', { nickname: account.nickname, time_zone: zone })
-        .then(() => {
-          account.timeZone = zone;
-          return save();
-        })
+        .then(() => save({ timeZone: zone }))
         .catch(() => {});
     }
     await flush();
@@ -190,16 +198,18 @@ export async function openBoards({
     /** Joins, or changes the nickname. */
     async join(name) {
       const nickname = clean(name, 24, 'Pick a nickname first.');
-      const isNew = !account;
-      if (isNew) {
-        const session = await request('/auth/v1/signup', { body: {} });
-        account = { refreshToken: null, nickname: null, timeZone: null };
-        await keepSession(session);
+      if (!account) {
+        await alone(async () => {
+          // Another tab may have joined already.
+          const saved = await load();
+          if (saved && saved.refreshToken !== deadToken) account = saved;
+          else await keepSession(await request('/auth/v1/signup', { body: {} }), { nickname: null, timeZone: null, owner });
+        });
       }
       const zone = timeZone();
       await call('set_profile', { nickname, time_zone: zone });
-      Object.assign(account, { nickname, timeZone: zone });
-      await save();
+      await save({ nickname, timeZone: zone });
+      changed();
       await flush(); // the walk on screen
     },
 
@@ -215,7 +225,7 @@ export async function openBoards({
         group ? null : call('walking_now'),
       ]);
       return {
-        me: { nickname: people[0]?.nickname ?? account?.nickname, isGlobal: people[0]?.is_global ?? true },
+        me: { nickname: people[0]?.nickname ?? account?.nickname, isGlobal: people[0]?.is_global ?? true, isPaused: isPaused() },
         groups: groups.map((g) => ({ id: g.group_id, name: g.name, invite: g.invite, people: g.people })),
         dates: { first: dates[0].first_day, last: dates[0].last_day },
         rows: rows.map((r) => ({ place: r.place, nickname: r.nickname, live: r.live, steps: r[period], isMe: r.is_me })),
@@ -245,7 +255,31 @@ export async function openBoards({
       access = null;
       sentWalk = null;
       days = {};
-      await save();
+      await alone(() => store.save(null));
+      changed();
+    },
+
+    /** Which iPhone the steps come from now. */
+    setOwner(id) {
+      owner = id ?? null;
+      if (account && owner && !account.owner) save({ owner }).catch(() => {});
+    },
+    /** Yes, these steps are this account's too. */
+    async keep() {
+      if (!account) return;
+      await save({ owner });
+      changed();
+      await flush();
+    },
+    /** Forgets steps that weren't sent yet. */
+    clear() {
+      days = {};
+      current = null;
+      sentWalk = null;
+    },
+    async reload() {
+      account = await load();
+      access = null;
     },
 
     async stop() {

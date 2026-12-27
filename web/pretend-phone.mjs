@@ -4,9 +4,9 @@
 
 import { fileURLToPath } from 'node:url';
 import { PROJECT } from '../mac/boards.mjs';
-import { agree, codeKeys, fromBase64URL, newPair, openLine, seal, toBase64URL, unseal } from './link.js';
+import { agree, codeKeys, fromBase64URL, isPageOf, newPair, openLine, seal, toBase64URL, unseal } from './link.js';
 
-export async function openPretendPhone({ project = PROJECT, Socket, now = Date.now } = {}) {
+export async function openPretendPhone({ project = PROJECT, Socket, now = Date.now, id = crypto.randomUUID() } = {}) {
   let keys = null;
   let sent = 0;
   const heard = [];
@@ -33,9 +33,9 @@ export async function openPretendPhone({ project = PROJECT, Socket, now = Date.n
       let page = null;
       line.listen(first.channel, async (box) => {
         const m = await unseal(first.fromPage, box);
-        if (m?.type === 'welcome' && m.to === toBase64URL(mine.open)) page = fromBase64URL(m.key);
+        if (m?.type === 'welcome' && m.to === toBase64URL(mine.open) && (await isPageOf(secret, fromBase64URL(m.key)))) page = fromBase64URL(m.key);
       });
-      const hello = async () => line.send(first.channel, await seal(first.fromPhone, { type: 'hello', key: toBase64URL(mine.open), seq: next() }));
+      const hello = async () => line.send(first.channel, await seal(first.fromPhone, { type: 'hello', key: toBase64URL(mine.open), phone: id, seq: next() }));
       const again = setInterval(hello, 500);
       try {
         await until(() => page);
@@ -43,6 +43,7 @@ export async function openPretendPhone({ project = PROJECT, Socket, now = Date.n
         clearInterval(again);
       }
       line.leave(first.channel);
+      if (keys) await this.send({ type: 'forget' });
       keys = await agree({ secret, mine: mine.privateKey, theirs: page, phone: mine.open, page });
       line.listen(keys.channel, async (box) => heard.push(await unseal(keys.fromPage, box)));
       await until(() => line.isUp);

@@ -24,8 +24,10 @@ struct PairedPage: Codable, Equatable, Sendable {
 
     /// What both sides work out from their own private half and the other's public half, so
     /// a photo of the code can't open the line later.
+    /// The code ends with the page's fingerprint, so nobody else who sees it can pose as the page.
     init?(code: Data, mine: P256.KeyAgreement.PrivateKey, theirs: Data) {
-        guard let page = try? P256.KeyAgreement.PublicKey(x963Representation: theirs),
+        guard Data(SHA256.hash(data: theirs).prefix(16)) == code.suffix(16),
+              let page = try? P256.KeyAgreement.PublicKey(x963Representation: theirs),
               let shared = try? mine.sharedSecretFromKeyAgreement(with: page) else { return nil }
         self.init(secret: shared.hkdfDerivedSymmetricKey(
             using: SHA256.self,
@@ -46,14 +48,30 @@ struct PairedPage: Codable, Equatable, Sendable {
     /// Nil when it wasn't sealed by the page.
     func open<Message: Decodable>(_ box: String, as: Message.Type) -> Message? {
         guard let data = Data(base64URL: box), let sealed = try? AES.GCM.SealedBox(combined: data),
-              let open = try? AES.GCM.open(sealed, using: SymmetricKey(data: fromPage)), let first = open.first else { return nil }
-        let body = Data(open.dropFirst())
-        guard let json = first == 1 ? try? (body as NSData).decompressed(using: .zlib) as Data : body else { return nil }
-        return try? JSONDecoder().decode(Message.self, from: json)
+              let open = try? AES.GCM.open(sealed, using: SymmetricKey(data: fromPage)),
+              open.first == 0 else { return nil } // Pages only say short things, so never compressed.
+        return try? JSONDecoder().decode(Message.self, from: Data(open.dropFirst()))
     }
 
     private static let name = "PairedPage"
     static func load() -> PairedPage? { Keychain.load(name) }
     static func forget() { Keychain.delete(name) }
     func save() -> Bool { Keychain.save(self, as: Self.name) }
+}
+
+/// A page you disconnected that hasn't heard yet. It still has your history, so it's told as
+/// soon as it's open while this app runs.
+struct Goodbye: Codable, Sendable {
+    let page: PairedPage
+    let since: Date
+
+    private static let name = "Goodbye"
+    static func load() -> Goodbye? {
+        guard let it: Goodbye = Keychain.load(name) else { return nil }
+        // Long gone by now.
+        guard it.since.timeIntervalSinceNow > -30 * 24 * 60 * 60 else { clear(); return nil }
+        return it
+    }
+    static func clear() { Keychain.delete(name) }
+    func save() { _ = Keychain.save(self, as: Self.name) }
 }

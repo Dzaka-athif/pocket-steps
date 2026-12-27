@@ -2,7 +2,7 @@
 // walk, and keeps the past year and the leaderboard up to date. source.js connects it to the page.
 
 import { openBoards, Refusal } from './boards.js';
-import { agree, codeKeys, fromBase64URL, newPair, openLine, pairingLink, seal, toBase64URL, unseal } from './link.js';
+import { agree, codeKeys, fromBase64URL, newCode, newPair, openLine, pairingLink, seal, toBase64URL, unseal } from './link.js';
 import { applyMessage, parseMessage, startWalk } from './walk.js';
 import { addToYear, emptyYear, recentDays, wholeYear } from './year.js';
 
@@ -17,14 +17,15 @@ const PATIENCE_MS = 5000; // a short break in the connection isn't worth mention
  * `store` remembers things in this browser, `tell` lets other tabs know something changed.
  * Call `tick` about once a second.
  */
-export async function openReceiver({ project, store, onState, onUp, onDown, tell = () => {}, alone, Socket, now = Date.now, log = () => {} }) {
-  let link = (await store.get('link')) ?? null; // { channel, fromPhone, fromPage }
+export async function openReceiver({ project, store, onState, onUp, onDown, tell = () => {}, alone, isHidden = () => false, Socket, now = Date.now, log = () => {} }) {
+  let link = (await store.get('link')) ?? null; // { channel, fromPhone, fromPage, phone }
   let year = (await store.get('year')) ?? { ...emptyYear(), walks: [], id: '' };
   let walk = (await store.get('walk')) ?? null;
   if (walk && now() - walk.lastMessageAt > OLD_WALK_MS) walk = null;
   let lastSeq = (await store.get('seq')) ?? 0; // the newest message from this iPhone
   let sent = 0;
   let code = null; // { secret, keys, pair, until, joining: Map }
+  let isMaking = false;
   let heardAt = 0;
   let saidAt = 0;
   let publishedAt = 0;
@@ -35,6 +36,7 @@ export async function openReceiver({ project, store, onState, onUp, onDown, tell
     project,
     alone,
     log,
+    changed: () => tell('account'),
     store: { load: () => store.get('account'), save: (account) => (account ? store.set('account', account) : store.remove('account')) },
     every(run, ms) {
       const it = { run, ms, at: now() };
@@ -45,6 +47,8 @@ export async function openReceiver({ project, store, onState, onUp, onDown, tell
 
   let downSince = now(); // null while connected
   let saysDown = false;
+  boards.setOwner(link?.phone);
+
   const line = openLine({
     project, Socket, now,
     onChange(isUp) {
@@ -81,8 +85,10 @@ export async function openReceiver({ project, store, onState, onUp, onDown, tell
 
   const showCode = async () => {
     hideCode();
-    const secret = crypto.getRandomValues(new Uint8Array(32));
-    const [keys, pair] = await Promise.all([codeKeys(secret), newPair()]);
+    const pair = await newPair();
+    const secret = await newCode(pair.open);
+    const keys = await codeKeys(secret);
+    hideCode(); // It may have been asked for twice.
     const mine = { secret, keys, pair, until: now() + CODE_MS, joining: new Map() };
     code = mine;
     line.listen(keys.channel, (box) => inOrder(async () => code === mine && welcome(mine, await unseal(keys.fromPhone, box))));
@@ -102,43 +108,54 @@ export async function openReceiver({ project, store, onState, onUp, onDown, tell
       const phone = fromBase64URL(message.key);
       const keys = await agree({ secret: mine.secret, mine: mine.pair.privateKey, theirs: phone, phone, page: mine.pair.open });
       if (code !== mine) return;
+      // Tells this iPhone from someone else's, for the leaderboard.
+      keys.phone = typeof message.phone === 'string' ? message.phone.slice(0, 64) : null;
       mine.joining.set(message.key, keys);
       line.listen(keys.channel, (box) => inOrder(async () => {
         if (link === keys) return receive(await unseal(keys.fromPhone, box));
         const first = await unseal(keys.fromPhone, box);
-        if (code === mine && first) await paired(keys, first);
+        if (code === mine && first) await paired(mine, keys, first);
       }), () => link === keys && sayHere());
     }
     await say(mine.keys, { type: 'welcome', key: toBase64URL(mine.pair.open), to: message.key });
   };
-  const paired = async (keys, first) => {
+  const paired = async (mine, keys, first) => {
     const old = link;
+    mine.joining.forEach((it, key) => it === keys && mine.joining.delete(key));
+    hideCode();
+    link = keys;
     if (old) {
       await say(old, { type: 'forget' });
       line.leave(old.channel);
     }
-    code.joining.forEach((it, key) => it === keys && code.joining.delete(key));
-    hideCode();
-    link = keys;
-    lastSeq = 0;
     // It may be someone else's iPhone. Its own history is on the way.
-    await forgetWalks();
-    await store.set('link', { channel: keys.channel, fromPhone: keys.fromPhone, fromPage: keys.fromPage });
+    forgetWalks();
+    boards.setOwner(keys.phone);
+    await cleared();
+    await store.set('link', { channel: keys.channel, fromPhone: keys.fromPhone, fromPage: keys.fromPage, phone: keys.phone });
     tell('link');
     receive(first);
     await sayHere();
   };
-  const forgetWalks = async () => {
+  const forgetWalks = () => {
     walk = null;
+    lastSeq = 0;
     year = { ...emptyYear(), walks: [], id: '' };
-    await Promise.all([store.remove('walk'), store.remove('year'), store.remove('seq')]);
+    boards.clear();
   };
+  const cleared = () => Promise.all(['walk', 'year', 'seq'].map((name) => store.remove(name)));
   const forgetPhone = async () => {
-    line.leave(link.channel);
+    const { channel } = link;
+    line.leave(channel);
     link = null;
     heardAt = 0;
+    forgetWalks();
+    // Another tab may have paired again already.
+    const saved = await store.get('link');
+    if (saved && saved.channel !== channel) return;
+    await cleared();
     await store.remove('link');
-    await forgetWalks();
+    tell('link');
   };
   const follow = () => {
     if (!link) return;
@@ -150,6 +167,8 @@ export async function openReceiver({ project, store, onState, onUp, onDown, tell
 
   const receive = (raw) => {
     if (!raw || !Number.isFinite(raw.seq)) return;
+    // Numbers must keep rising for the iPhone too, even if this computer's clock went back.
+    if (Number.isSafeInteger(raw.last)) sent = Math.max(sent, raw.last);
     if (raw.seq <= lastSeq) {
       // Old news. If the iPhone's clock went back, this tells it where the numbers were.
       if (now() - saidAt >= HERE_MS) sayHere();
@@ -160,7 +179,11 @@ export async function openReceiver({ project, store, onState, onUp, onDown, tell
     if (!m) return;
     const isBack = !isConnected();
     heardAt = now();
-    if (m.type === 'forget') return forgetPhone().then(() => { tell('link'); return showCode(); });
+    if (m.type === 'forget') {
+      return say(link, { type: 'bye' })
+        .then(forgetPhone)
+        .then(() => (code ? publish() : showCode())); // It may be scanning the code on screen.
+    }
     if (m.type === 'history') keepYear(m);
     else if (m.type === 'ping') {
       // Not on a walk, so the ending got lost.
@@ -200,6 +223,7 @@ export async function openReceiver({ project, store, onState, onUp, onDown, tell
     'join-group': ({ invite }) => boards.joinGroup(invite),
     'leave-group': ({ group }) => boards.leaveGroup(group),
     delete: () => boards.deleteMe(),
+    keep: () => boards.keep(),
   };
   const sorry = (error) => {
     if (!(error instanceof Refusal)) log(`Leaderboard: ${error.message}`);
@@ -213,36 +237,52 @@ export async function openReceiver({ project, store, onState, onUp, onDown, tell
       hideCode();
       publish();
     },
+    /** Forgets the iPhone and everything it sent. */
+    disconnect: () =>
+      inOrder(async () => {
+        if (!link) return;
+        await say(link, { type: 'forget' });
+        await forgetPhone();
+        if (!code) await showCode();
+      }),
     readHistory: async () => wholeYear(year, walk, year.walks),
     readBoard: ({ period, group }) => boards.read({ period, group: group || undefined }).catch(sorry),
     changeBoard: async (action, body) => (await Promise.resolve(actions[action](body)).catch(sorry)) ?? {},
-    /** Another tab paired or unpaired an iPhone. */
-    async reload() {
+    /** Another tab changed the leaderboard account, or paired or unpaired an iPhone. */
+    reload: (what) => inOrder(async () => {
+      if (what === 'account') return boards.reload();
+      const saved = (await store.get('link')) ?? null;
+      if (saved?.channel === link?.channel) return;
       if (link) line.leave(link.channel);
       hideCode();
-      link = (await store.get('link')) ?? null;
+      link = saved;
+      forgetWalks();
+      boards.setOwner(link?.phone);
       year = (await store.get('year')) ?? { ...emptyYear(), walks: [], id: '' };
-      walk = null;
-      lastSeq = 0;
       heardAt = 0;
       follow();
       if (link) publish();
       else await showCode();
-    },
+    }),
     hurry: () => line.hurry(),
     tick() {
       line.tick();
       const quiet = now() - heardAt;
       if (link && quiet > 8000 && quiet < 20_000) line.check();
-      if (downSince !== null && !saysDown && now() - downSince > PATIENCE_MS) {
+      if ((link || code) && downSince !== null && !saysDown && now() - downSince > PATIENCE_MS) {
         saysDown = true;
         onDown();
       }
       if (code && now() >= code.until) {
-        if (link) {
+        if (link || isHidden()) {
           hideCode();
           publish();
         } else showCode();
+      }
+      // A forgotten tab lets go of the connection. The code is back when you are.
+      if (!link && !code && !isMaking && !isHidden()) {
+        isMaking = true;
+        showCode().finally(() => (isMaking = false));
       }
       for (const it of repeats) {
         if (now() - it.at < it.ms) continue;

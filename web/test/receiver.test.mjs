@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { afterEach, test } from 'node:test';
 import { dateHere, pretendYear, startPretendDatabase } from '../../mac/pretend-database.mjs';
 import { openReceiver } from './receiver-for-node.mjs';
+import { fromBase64URL, isPageOf, newPair } from '../link.js';
 import { openPretendPhone } from '../pretend-phone.mjs';
 
 /** Stands in for Supabase Realtime: passes messages on, and remembers what it saw. */
@@ -66,14 +67,15 @@ async function setup() {
     cleanups.push(() => { clearInterval(timer); return page.receiver.stop(); });
     return page;
   };
-  const openPhone = async () => {
-    const phone = await openPretendPhone({ project: database.project, Socket: relay.Socket });
+  const openPhone = async (more) => {
+    const phone = await openPretendPhone({ project: database.project, Socket: relay.Socket, ...more });
     cleanups.push(() => phone.stop());
     return phone;
   };
   return { relay, database, openPage, openPhone };
 }
 const walkOf = (over = {}) => ({ type: 'update', session: randomUUID(), steps: 100, today: 4000, day: dateHere(), cadence: 1.7, startedAt: Date.now() - 60_000, sampleAt: Date.now(), background: true, ...over });
+const joinedAs = async (page) => (await page.receiver.readBoard({ period: 'today' })).me;
 const wait = (ms) => new Promise((done) => setTimeout(done, ms));
 
 test('pairs by code, then shows the walk', async () => {
@@ -225,4 +227,105 @@ test('sends steps to the leaderboard only after joining', async () => {
   assert.equal(board.rows.find((row) => row.isMe).steps, 4000);
   await assert.rejects(page.receiver.changeBoard('join', { nickname: ' ' }), /Pick a nickname/);
   assert.equal((await (await openPage(page.store)).receiver.readBoard({ period: 'today' })).me.nickname, 'Ana');
+});
+
+test('pairs the same iPhone again on the first scan, with two tabs open', async () => {
+  const { openPage, openPhone } = await setup();
+  const store = memoryStore();
+  const tabs = [];
+  const share = (at) => ({ tell: (what) => tabs.forEach((tab, i) => i !== at && setTimeout(() => tab.receiver.reload(what))) });
+  tabs.push(await openPage(store, share(0)));
+  tabs.push(await openPage(store, share(1)));
+  const phone = await openPhone();
+  for (const at of [0, 1]) {
+    await tabs[at].receiver.startPairing();
+    await phone.pair(tabs[at].state.pairingLink);
+    await phone.send(walkOf({ steps: 100 + at }));
+    await phone.until(() => tabs.every((tab) => tab.state.paired && !tab.state.pairingLink));
+    await phone.send(walkOf({ steps: 200 + at }));
+    await phone.until(() => tabs.every((tab) => tab.state.walk?.steps === 200 + at));
+    assert.equal(store.kept.get('link').channel, phone.keys.channel);
+  }
+});
+
+test('disconnecting on the page clears everything the iPhone sent', async () => {
+  const { openPage, openPhone } = await setup();
+  const page = await openPage();
+  const phone = await openPhone();
+  await phone.pair(page.state.pairingLink);
+  await phone.send(walkOf());
+  await phone.send({ type: 'history', id: 'one', ...pretendYear(), walks: [] });
+  await phone.until(() => phone.heard.some((m) => m?.history === 'one'));
+  await page.receiver.disconnect();
+  await phone.until(() => phone.heard.some((m) => m?.type === 'forget'));
+  assert.deepEqual([...page.store.kept.keys()], []);
+  assert.equal(page.state.walk, null);
+  assert.ok(page.state.pairingLink);
+});
+
+test('nobody who only sees the code can pose as the page', async () => {
+  const { openPage } = await setup();
+  const page = await openPage();
+  const code = fromBase64URL(new URL(page.state.pairingLink).searchParams.get('k'));
+  assert.equal(code.length, 32);
+  assert.equal(await isPageOf(code, (await newPair()).open), false);
+});
+
+test('someone else’s steps wait until they say whose they are', async () => {
+  const { openPage, openPhone } = await setup();
+  const page = await openPage();
+  const ana = await openPhone({ id: 'ana' });
+  await ana.pair(page.state.pairingLink);
+  await ana.send(walkOf());
+  await ana.until(() => page.state.walk);
+  await page.receiver.changeBoard('join', { nickname: 'Ana' });
+  await page.receiver.startPairing();
+  const other = await openPhone({ id: 'other' });
+  await other.pair(page.state.pairingLink);
+  await other.send(walkOf({ today: 23456 }));
+  await other.until(() => page.state.walk?.today === 23456);
+  assert.equal((await joinedAs(page)).isPaused, true);
+  const mine = async () => (await page.receiver.readBoard({ period: 'today' })).rows.find((row) => row.isMe).steps;
+  await page.receiver.changeBoard('join', { nickname: 'Ana B' }); // also sends what's waiting
+  assert.equal(await mine(), 4000);
+  await page.receiver.changeBoard('keep');
+  assert.equal(await mine(), 23456);
+  assert.equal((await joinedAs(page)).isPaused, false);
+  // The same iPhone again is fine without asking.
+  await page.receiver.startPairing();
+  await other.pair(page.state.pairingLink);
+  await other.send(walkOf());
+  await other.until(() => page.state.walk);
+  assert.equal((await joinedAs(page)).isPaused, false);
+});
+
+test('two tabs are one person on the leaderboard', async () => {
+  const { openPage } = await setup();
+  const store = memoryStore();
+  const first = await openPage(store);
+  const second = await openPage(store); // still offers to join
+  await first.receiver.changeBoard('join', { nickname: 'Ana' });
+  await second.receiver.changeBoard('join', { nickname: 'Ana again' });
+  assert.equal((await joinedAs(first)).nickname, 'Ana again');
+  assert.equal((await joinedAs(second)).nickname, 'Ana again');
+});
+
+test('a hidden tab without an iPhone lets go, and shows a new code when you’re back', async () => {
+  const { openPage, openPhone } = await setup();
+  let skew = 0;
+  let isHidden = true;
+  const page = await openPage(memoryStore(), { now: () => Date.now() + skew, isHidden: () => isHidden });
+  const phone = await openPhone();
+  const old = page.state.pairingLink;
+  skew += 6 * 60_000;
+  await phone.until(() => page.state.pairingLink === null);
+  skew += 60_000;
+  await wait(60);
+  assert.equal(page.isUp, true);
+  isHidden = false;
+  await phone.until(() => page.state.pairingLink);
+  assert.notEqual(page.state.pairingLink, old);
+  await phone.pair(page.state.pairingLink);
+  await phone.send(walkOf());
+  await phone.until(() => page.state.walk);
 });

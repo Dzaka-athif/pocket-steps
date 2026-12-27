@@ -2,9 +2,10 @@
 // messages and keeps none of them. It only sees scrambled bytes on a channel with a random
 // name, never the keys.
 //
-// Pairing:  the QR code holds a random secret. The iPhone and the page each make a new key
-//           pair and swap the public halves, sealed with that secret. What both can work out
-//           from them becomes the shared key, so a photo of the code can't open the line later.
+// Pairing:  the iPhone and the page each make a new key pair and swap the public halves. What
+//           both can work out from them becomes the shared key. The QR code holds a random
+//           secret that seals the swap, and a fingerprint of the page's public half, so nobody
+//           who sees the code can pose as the page, and a photo of it is no use later.
 // Messages: AES-GCM, with a different key in each direction, and numbers that only go up,
 //           so an old message can't be played again.
 // The iPhone's half is ios/PocketSteps/WebLink.swift. Change both together.
@@ -89,6 +90,13 @@ export async function agree({ secret, mine, theirs, phone, page }) {
 }
 export const codeKeys = keysFrom;
 
+/** What the QR code holds: 16 random bytes, then the start of the page's fingerprint. */
+export async function newCode(page) {
+  return join(crypto.getRandomValues(new Uint8Array(16)), await fingerprint(page));
+}
+const fingerprint = async (page) => new Uint8Array(await crypto.subtle.digest('SHA-256', page)).subarray(0, 16);
+export const isPageOf = async (code, page) => toBase64URL(await fingerprint(page)) === toBase64URL(code.subarray(16));
+
 /** What the QR code says. The iPhone app opens it. */
 export const pairingLink = (secret) => `pocketsteps://pair?v=2&k=${toBase64URL(secret)}`;
 
@@ -101,13 +109,14 @@ const LONGEST_WAIT_MS = 15_000;
  * `tick` every couple of seconds. `onChange` is told when it starts or stops working.
  */
 export function openLine({ project, onChange = () => {}, Socket = globalThis.WebSocket, now = Date.now }) {
-  const channels = new Map(); // name -> { hear, isJoined, joinedBy }
+  const channels = new Map(); // name -> { hear, onJoin, isJoined, joinedBy, askedAt }
   let socket = null;
   let tries = 0;
   let retryAt = 0;
   let ref = 0;
   let beatAt = 0;
-  let waitingSince = null; // for an answer to a beat, a join or the connection itself
+  let waitingSince = null; // for an answer to a beat or the connection itself
+  let emptySince = null; // nobody needs the connection
   let wasUp = false;
   let isStopped = false;
 
@@ -118,19 +127,19 @@ export function openLine({ project, onChange = () => {}, Socket = globalThis.Web
     if (wasUp) tries = 0;
     onChange(wasUp);
   };
-  const push = (topic, event, payload) => {
+  const push = (topic, event, payload, joinedBy = channels.get(topic.slice(9))?.joinedBy) => {
     ref += 1;
-    socket.send(JSON.stringify({ topic, event, payload, ref: String(ref), ...(event !== 'heartbeat' && { join_ref: channels.get(topic.slice(9))?.joinedBy ?? String(ref) }) }));
+    socket.send(JSON.stringify({ topic, event, payload, ref: String(ref), ...(event !== 'heartbeat' && { join_ref: joinedBy ?? String(ref) }) }));
     return String(ref);
   };
   const enter = (name) => {
     if (socket?.readyState !== 1) return;
     const it = channels.get(name);
     it.joinedBy = null;
+    it.askedAt = now();
     it.joinedBy = push(`realtime:${name}`, 'phx_join', {
       config: { broadcast: { ack: false, self: false }, presence: { enabled: false }, private: false },
     });
-    waitingSince ??= now();
   };
   const drop = () => {
     const old = socket;
@@ -174,7 +183,6 @@ export function openLine({ project, onChange = () => {}, Socket = globalThis.Web
       if (m.event === 'phx_reply' && m.ref === it.joinedBy) {
         if (m.payload?.status !== 'ok') return drop();
         it.isJoined = true;
-        waitingSince = null;
         report();
         it.onJoin?.();
       }
@@ -193,7 +201,10 @@ export function openLine({ project, onChange = () => {}, Socket = globalThis.Web
         if (channels.size && now() >= retryAt) connect();
         return;
       }
+      emptySince = channels.size ? null : (emptySince ?? now());
+      if (emptySince !== null && now() - emptySince > 3000) return drop();
       if (waitingSince !== null && now() - waitingSince > ANSWER_MS) return drop();
+      if (socket.readyState === 1 && [...channels.values()].some((it) => !it.isJoined && now() - it.askedAt > ANSWER_MS)) return drop();
       if (socket.readyState === 1 && now() - beatAt > BEAT_MS) {
         beatAt = now();
         waitingSince ??= now();
@@ -214,14 +225,15 @@ export function openLine({ project, onChange = () => {}, Socket = globalThis.Web
     },
     /** `hear` gets each sealed message, and `onJoin` runs every time the channel is ready. */
     listen(name, hear, onJoin) {
-      channels.set(name, { hear, onJoin, isJoined: false, joinedBy: null });
+      channels.set(name, { hear, onJoin, isJoined: false, joinedBy: null, askedAt: now() });
       enter(name);
       report();
       this.tick();
     },
     leave(name) {
+      const it = channels.get(name);
       if (!channels.delete(name)) return;
-      if (socket?.readyState === 1) push(`realtime:${name}`, 'phx_leave', {});
+      if (socket?.readyState === 1) push(`realtime:${name}`, 'phx_leave', {}, it.joinedBy);
       report();
     },
     /** Says whether it was sent. There's no way to know whether it arrived. */

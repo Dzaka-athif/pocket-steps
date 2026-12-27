@@ -28,7 +28,7 @@ With a free account the app stops opening after 7 days. Press Run in Xcode again
 2. Point the iPhone's Camera at it, tap **Pocket Steps**, then **Connect**. You only do this once.
 3. Tap **Start walk** in the app, lock the phone and put it in your pocket. Always start the walk before locking: iOS pauses the app on lock unless a walk is running.
 
-They don't need to be on the same Wi-Fi. The iPhone works with one browser at a time, so scan the code again to move to another computer. To disconnect, tap the words at the top of the iPhone app and choose **Disconnect the web page**.
+They don't need to be on the same Wi-Fi. The iPhone works with one browser at a time, so scan the code again to move to another computer. To disconnect, open **Options** on the page and choose **Disconnect this iPhone**, or tap the words at the top of the iPhone app and choose **Disconnect the web page**. Both delete the history that the browser kept. If the page is closed, that happens when it's next open while the app is running.
 
 The iPhone can be connected to the website and to a Mac at the same time. The rest of this page up to **Your past year** is about the Mac.
 
@@ -86,7 +86,7 @@ Click **Leaderboard** on the page, pick a nickname and you're in. There's no ema
 - Others see your nickname, your steps for each period and the walk you're on, but not when you walked. In **Groups and settings** you can hide from the global board or delete yourself.
 - Nothing is sent before you join. After that, this Mac sends your total for each day of this month and last month, the steps and start of the walk you're on, and your time zone. When you walked isn't kept.
 - The motion sensor remembers 7 days. To add the rest, open **History** in the iPhone app and tap **Allow steps and workouts from Health**. Steps typed into Health by hand don't count.
-- Your place is tied to the browser you joined in, or to the Mac, in `~/Library/Application Support/Pocket Steps/leaderboard.json`. If that's cleared, you start again with a new nickname. The website and the Mac count as two people, so join in only one of them.
+- Your place is tied to the browser you joined in, or to the Mac, in `~/Library/Application Support/Pocket Steps/leaderboard.json`. If that's cleared, you start again with a new nickname. The website and the Mac count as two people, so join in only one of them. If someone else's iPhone is paired with your browser, their steps aren't sent until you say so.
 
 It runs on Supabase. The tables and rules are in `supabase/migrations/`, and `mac/leaderboard.mjs` talks to them. To check the rules against the real database without leaving anything behind, run `supabase db query --remote -f supabase/tests/leaderboard.sql`.
 
@@ -110,7 +110,7 @@ The code lives in `mac/pairing.mjs`, `ios/PocketSteps/PairedMac.swift` and `ios/
 
 ### The website
 
-The code holds a random secret that works for 5 minutes. The iPhone and the page each make a new P-256 key pair and swap the public halves, sealed with that secret. Both work out the same keys from them, one for each direction, so a photo of the code is no use afterwards. Messages are sealed with AES-GCM and numbered, so an old one can't be played again.
+The iPhone and the page each make a new P-256 key pair and swap the public halves. Both work out the same keys from them, one for each direction. The code holds a random secret that seals the swap and works for 5 minutes, and a fingerprint of the page's public half. So nobody who sees the code can pose as the page, and a photo of it is no use afterwards. Messages are sealed with AES-GCM and numbered, so an old one can't be played again.
 
 - Supabase Realtime carries the messages and doesn't store them. It sees scrambled bytes, a random channel name, when they were sent and from which internet address, but not your steps or the keys.
 - The browser keeps the keys, your past year and your last walk in its own storage. The keys can't be read out of it, but anyone who uses your browser can open the page. Clearing the site's data forgets the iPhone.

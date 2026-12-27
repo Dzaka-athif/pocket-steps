@@ -43,6 +43,7 @@ export function listen({ onUp, onState }) {
 // There is no iPhone, history or leaderboard here, so the page never asks for these.
 export const startPairing = async () => false;
 export const cancelPairing = () => {};
+export const disconnect = null;
 export const readHistory = async () => null;
 export const readBoard = async () => ({ me: null });
 export const changeBoard = async () => ({});

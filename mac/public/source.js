@@ -27,6 +27,8 @@ export function listen({ onUp, onDown, onState }) {
 /** Shows a code for another iPhone. Says whether that worked. */
 export const startPairing = async () => Boolean((await post('/pair'))?.ok);
 export const cancelPairing = () => post('/pair/cancel');
+/** Only the website can do this. Here, the iPhone does it. */
+export const disconnect = null;
 
 /** The past year, or null when it can't be read. */
 export const readHistory = () => fetch('/history').then((response) => (response.ok ? response.json() : null)).catch(() => null);

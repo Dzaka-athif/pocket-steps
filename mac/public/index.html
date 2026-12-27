@@ -130,6 +130,10 @@
           <tbody id="rows"></tbody>
         </table>
         <p id="board-note"></p>
+        <div id="paused" hidden>
+          <p id="paused-why"></p>
+          <button id="keep" type="button"></button>
+        </div>
         <button id="copy-invite" type="button" hidden>Copy an invite</button>
         <button id="invite-friends" type="button" popovertarget="board">Walk with friends</button>
       </div>
@@ -155,6 +159,7 @@
 <div class="panel" id="panel" popover>
   <button id="still" type="button">Pause the hills</button>
   <button id="pair" type="button">Pair an iPhone</button>
+  <button id="disconnect" type="button" hidden>Disconnect this iPhone</button>
   <dl id="check">
     <div><dt>Last new steps</dt><dd id="updated">–</dd></div>
     <div><dt>Longest wait for new steps</dt><dd id="gap">–</dd></div>

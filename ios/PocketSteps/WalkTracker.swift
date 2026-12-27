@@ -84,7 +84,7 @@ final class WalkTracker: NSObject {
     /// Reconnects to the page and the Mac paired earlier, if there are any.
     func connect() {
         guard heartbeat == nil else { return }
-        if let page = PairedPage.load() { web.start(page) }
+        web.start(PairedPage.load())
         if let mac = PairedMacStore.paired.load() {
             link.start(mac)
         } else {

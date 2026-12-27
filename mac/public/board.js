@@ -114,6 +114,11 @@ function render() {
   $('place').classList.toggle('one', $('place').textContent.startsWith('1'));
   set('place-of', !mine ? 'Not placed yet' : shown.rows.length === 1 ? 'The only one here so far' : `Your place, with ${number.format(mine.steps)} steps`);
   onGrow(mine?.steps ?? 0);
+  $('paused').hidden = !me.isPaused;
+  if (me.isPaused) {
+    set('paused-why', `${me.nickname} joined here with another iPhone, so these steps aren’t sent.`);
+    set('keep', `Send them as ${me.nickname}`);
+  }
   let note = '';
   if (own?.people === 1) note = 'Just you so far. Send a friend an invite.';
   else if (!shown.rows.length) note = period === 'today' ? 'Nobody has walked yet today. Start a walk to go first.' : 'No finished days with steps yet.';
@@ -201,8 +206,10 @@ for (const id of ['copy', 'copy-invite']) {
   });
 }
 
+$('keep').addEventListener('click', () => act($('paused'), 'keep', {}));
+
 /** Things that can't be undone ask once more, in place. */
-function confirmFirst(id, question, run) {
+export function confirmFirst(id, question, run) {
   const button = $(id);
   const label = button.textContent;
   let timer = null;
