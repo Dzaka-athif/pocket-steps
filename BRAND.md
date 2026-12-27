@@ -80,7 +80,7 @@ Your place is the big figure, standing on the horizon. Beside it, a table: place
 
 ## History
 
-Day, week, month, 6 months and year, for Steps or Workouts. The bars stand on the horizon and light the ground at their feet.
+Day, week, month, 6 months and year, for Steps or Workouts. The bars stand on a thin line just above the horizon, with nothing under them but their names: no reflection or glow.
 
 - The big figure is the period's. While you point at a bar, or slide a finger over it, it's that bar's.
 - Click a bar to go into it: a month from the year, a week from 6 months, a day from a week or month. Arrows go to the period before and after. "Back", Escape and the browser's Back return to exactly where you were, also after a visit to another view. Choosing History or the chosen range again goes to now.

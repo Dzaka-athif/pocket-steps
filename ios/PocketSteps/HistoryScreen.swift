@@ -448,7 +448,7 @@ private struct Chart: View {
         let width = min(wide * (period.bars.count > 12 ? 0.72 : 0.66), 44)
         return ZStack(alignment: .top) {
             if bar.value != nil {
-                BarShape(tall: tall, share: share, width: width, light: names + 20, delay: reduceMotion ? nil : Double(index) / Double(period.bars.count) * 0.2)
+                BarShape(tall: tall, share: share, width: width, delay: reduceMotion ? nil : Double(index) / Double(period.bars.count) * 0.2)
                     .id(isGrown)
                     .opacity(picked == nil || isPicked ? 1 : 0.42)
                     .brightness(isPicked ? 0.12 : 0)
@@ -498,27 +498,23 @@ private struct Chart: View {
     }
 }
 
-/// One bar. The taller it is, the brighter its top, and it lights the ground at its feet.
+/// One bar. The taller it is, the brighter its top.
 private struct BarShape: View {
-    let tall: CGFloat, share: CGFloat, width: CGFloat, light: CGFloat
+    let tall: CGFloat, share: CGFloat, width: CGFloat
     /// Missing when it shouldn't move.
     let delay: Double?
     @State private var isUp = false
 
     var body: some View {
         let height = max(3, tall * share)
-        VStack(spacing: 0) {
-            LinearGradient(stops: [
-                .init(color: Color(223, 230, 255), location: 0), .init(color: Color(157, 176, 255), location: 0.22),
-                .init(color: Color(85, 112, 242), location: 0.58), .init(color: Color(47, 71, 200), location: 1),
-            ], startPoint: .top, endPoint: .bottom)
-                .frame(width: width, height: max(tall, 1))
-                .frame(height: height, alignment: .bottom)
-                .clipShape(.rect(topLeadingRadius: min(width * 0.25, 7), topTrailingRadius: min(width * 0.25, 7)))
-                .scaleEffect(y: isUp || delay == nil ? 1 : 0, anchor: .bottom)
-            LinearGradient(colors: [Color(120, 146, 255, 0.4), .clear], startPoint: .top, endPoint: .bottom)
-                .frame(width: width, height: light)
-        }
+        LinearGradient(stops: [
+            .init(color: Color(223, 230, 255), location: 0), .init(color: Color(157, 176, 255), location: 0.22),
+            .init(color: Color(85, 112, 242), location: 0.58), .init(color: Color(47, 71, 200), location: 1),
+        ], startPoint: .top, endPoint: .bottom)
+        .frame(width: width, height: max(tall, 1))
+        .frame(height: height, alignment: .bottom)
+        .clipShape(.rect(topLeadingRadius: min(width * 0.25, 7), topTrailingRadius: min(width * 0.25, 7)))
+        .scaleEffect(y: isUp || delay == nil ? 1 : 0, anchor: .bottom)
         .offset(y: tall - height)
         .onAppear {
             guard let delay else { return }
