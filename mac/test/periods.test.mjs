@@ -73,3 +73,9 @@ test('the lines always reach above the tallest bar', () => {
     assert.ok(lines.at(-1).at >= steps && lines.length <= 4, `${steps}`);
   }
 });
+
+test('says when the oldest period is only there in part', () => {
+  const days = { '2026-12-10': 4000, '2026-12-26': 10 };
+  assert.match(show({ days }, 'steps', 'month').since, /10/);
+  assert.equal(show({ days }, 'steps', 'week').since, '');
+});

@@ -25,7 +25,8 @@ struct History: Sendable {
     /// The walks counted here.
     var walks: [Workout] = []
     /// Steps today that Health has and the motion sensor doesn't, such as from a watch.
-    var extraToday = 0
+    /// Missing when Health couldn't be read.
+    var extraToday: Int?
 
     var isEmpty: Bool { days.isEmpty && allWorkouts.isEmpty }
 
@@ -48,7 +49,8 @@ struct History: Sendable {
         date.formatted(Date.ISO8601FormatStyle(timeZone: .current).year().month().day())
     }
 
-    static func read(from health: HKHealthStore, and pedometer: CMPedometer) async -> History {
+    /// `before` is what was read last time, for while the phone is locked.
+    static func read(from health: HKHealthStore, and pedometer: CMPedometer, before: History?) async -> History {
         let now = Date()
         // The dates the Mac uses, whatever calendar the phone shows.
         var calendar = Calendar(identifier: .gregorian)
@@ -56,18 +58,20 @@ struct History: Sendable {
         let first = calendar.date(byAdding: .year, value: -1, to: calendar.startOfDay(for: now)) ?? now
         var found = History()
         let sensed = await sensed(by: pedometer, until: now)
-        // Both fail while the phone is locked.
-        let recorded = (try? await recorded(in: health, from: first, until: now)) ?? [:]
-        found.hours = (try? await recordedHours(in: health, from: first, until: now)) ?? [:]
-        found.workouts = try? await workouts(in: health, from: first, until: now)
-        found.days = sensed.merging(recorded) { max($0, $1) }
+        // These fail while the phone is locked.
+        let recorded = try? await recorded(in: health, from: first, until: now)
+        let known = recorded ?? before?.days ?? [:]
+        let recordedHours = recorded == nil ? nil : try? await recordedHours(in: health, from: first, until: now)
+        found.hours = recordedHours ?? before?.hours ?? [:]
+        found.workouts = (try? await workouts(in: health, from: first, until: now)) ?? before?.workouts
+        found.days = sensed.merging(known) { max($0, $1) }
         // Asking the sensor is 24 questions a day, so a few steps' difference isn't worth it.
-        for (day, steps) in sensed where Double(steps) > Double(recorded[day] ?? 0) * 1.02 {
+        for (day, steps) in sensed where Double(steps) > Double(known[day] ?? 0) * 1.02 {
             found.hours[day] = await sensedHours(of: day, by: pedometer, until: now)
         }
         found.walks = WalkStore.load()
         let today = name(of: now)
-        if let counted = sensed[today] { found.extraToday = max(0, (recorded[today] ?? 0) - counted) }
+        if let recorded, let counted = sensed[today] { found.extraToday = max(0, (recorded[today] ?? 0) - counted) }
         return found
     }
 

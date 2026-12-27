@@ -120,7 +120,9 @@ export function periodOf(history, { metric, range, day, today }) {
   const title = spanName(range, span, today);
   const all = Object.keys(history.days).concat(history.workouts.map((w) => dateOf(w.start)));
   const oldest = all.reduce(earlier, today);
-  const common = { range, span, title, canGoBack: span.first > oldest, canGoOn: span.last < today };
+  // The oldest period may only be there in part.
+  const since = range !== 'day' && oldest > span.first && oldest <= span.last ? `, from ${words({ day: 'numeric', month: 'short' }).format(time(oldest))}` : '';
+  const common = { range, span, title, since, canGoBack: span.first > oldest, canGoOn: span.last < today };
   return { ...common, ...(metric === 'steps' ? stepsIn : workoutsIn)(history, { range, span, today, within }) };
 }
 

@@ -266,7 +266,7 @@ export function createLandscape(canvas, { space, number, footer, onArrive }) {
   let last = null;
   let frame = null;
   let pointer = null;
-  let glide = null; // { from, to, at } while the horizon moves to where another view needs it
+  let glide = null; // { from, to, start, at, isFar } while the horizon moves to where another view needs it
   let finger = null; // { x, y, z, touchedAt, moved } while holding the ground
 
   const amplitude = () => (0.9 + (1.55 + 0.31 * (wide - 1.8)) * grown) * rise * (2 - rise) * sunk();
@@ -395,7 +395,7 @@ export function createLandscape(canvas, { space, number, footer, onArrive }) {
       glide.at = Math.min(1, was + seconds / GLIDE_S);
       // Laid out for its new place while it's flat, when nobody can see the hills change.
       if (glide.isFar && was < SINK && glide.at >= SINK) lay(glide.to);
-      const done = 1 - (1 - glide.at) ** 3;
+      const done = 1 - (1 - (glide.at - glide.start) / (1 - glide.start)) ** 3;
       put(Object.fromEntries(Object.keys(glide.to).map((key) => [key, glide.from[key] + (glide.to[key] - glide.from[key]) * done])));
       if (glide.at === 1) glide = null;
     }
@@ -603,9 +603,11 @@ export function createLandscape(canvas, { space, number, footer, onArrive }) {
     if (isSameSize && rise > 0.3 && !reduced.matches) {
       const there = glide?.to ?? { feet, ceiling, drop, fadeFrom, fadeTo };
       if (Object.keys(spot).every((key) => Math.abs(spot[key] - there[key]) < 0.5)) return;
-      const isFar = Math.abs(spot.feet - feet) > 14;
+      const isFar = Math.abs(spot.feet - feet) > 14 || sunk() < 1;
+      // Changing again halfway: carry on from how flat the hills are now, or they'd jump.
+      const start = !glide?.isFar ? 0 : glide.at < SINK ? glide.at : (SINK * (1 - glide.at)) / (1 - SINK);
       if (!isFar) lay(spot);
-      glide = { from: { feet, ceiling, drop, fadeFrom, fadeTo }, to: spot, at: 0, isFar };
+      glide = { from: { feet, ceiling, drop, fadeFrom, fadeTo }, to: spot, start, at: start, isFar };
       return change();
     }
     glide = null;

@@ -119,6 +119,7 @@ function render() {
   const own = shown.groups.find((g) => g.id === group);
   const mine = shown.rows.find((it) => it.isMe);
   set('place', mine ? placeName(mine.place) : '–');
+  $('place').classList.toggle('one', $('place').textContent.startsWith('1'));
   set('place-of', !mine ? 'Not placed yet' : shown.rows.length === 1 ? 'The only one here so far' : `Your place, with ${number.format(mine.steps)} steps`);
   onGrow(mine?.steps ?? 0);
   let note = '';
@@ -229,7 +230,10 @@ function confirmFirst(id, question, run) {
   button.addEventListener('blur', calm);
 }
 confirmFirst('leave', 'Leave this group? Click again', async (form) => {
-  if (await act(form, '/leave-group', { group }, () => (group = ''))) focusBoard();
+  if (await act(form, '/leave-group', { group }, () => (group = ''))) {
+    $('board').hidePopover();
+    focusBoard();
+  }
 });
 confirmFirst('delete', 'Delete all your steps here for good? Click again', async (form) => {
   const isDone = await act(form, '/delete', {}, () => {

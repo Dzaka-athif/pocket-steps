@@ -42,7 +42,8 @@ struct HistoryScreen: View {
             if let history, let period, !history.isEmpty {
                 Choices(length: $length.onSet {
                     trail = []
-                    show($0, at: min(period.last, today))
+                    // Choosing what's already chosen goes to now.
+                    show($0, at: $0 == length ? today : min(period.last, today))
                 })
                     .padding(.top, 8)
                 Reading(period: period, length: length, turn: turn, picked: picked, back: trail.isEmpty ? nil : goBack) { by in
@@ -60,7 +61,15 @@ struct HistoryScreen: View {
                 Spacer(minLength: 0)
                 ground(isLow: false)
             }
-            if let allowHealth { healthButton(allowHealth).padding(.top, 20) }
+            if let allowHealth {
+                if history?.isEmpty == false {
+                    Text("Only the last 7 days are here. Older ones are in Health.")
+                        .font(.footnote)
+                        .foregroundStyle(Theme.quiet)
+                        .padding(.top, 12)
+                }
+                healthButton(allowHealth).padding(.top, history?.isEmpty == false ? 10 : 20)
+            }
         }
         .padding(.horizontal, 20)
         .padding(.vertical, 12)
@@ -211,7 +220,6 @@ struct HistoryScreen: View {
                 .contentShape(Capsule())
         }
         .buttonStyle(.plain)
-        .accessibilityHint("Without it, only the last 7 days are here.")
     }
 
     // MARK: The land
@@ -268,9 +276,17 @@ private struct Reading: View {
     private var headline: some View {
         // The bars may have changed under the finger.
         let bar = picked.flatMap { period.bars.indices.contains($0) ? period.bars[$0] : nil }
-        let when = bar.map { length == .day ? "\(period.title), \($0.name)" : $0.name } ?? period.title
+        let when = bar.map { length == .day ? "\(period.title), \($0.name)" : $0.name } ?? period.title + period.since
         return VStack(alignment: .leading, spacing: 0) {
-            Figure(text: bar?.figure ?? period.figure)
+            HStack(spacing: 8) {
+                Figure(text: bar?.figure ?? period.figure)
+                Spacer(minLength: 0)
+                if let bar, bar.into != nil {
+                    pill("Open") { open(bar) }.accessibilityLabel("Open \(bar.name)")
+                }
+            }
+            .contentShape(Rectangle())
+            .onTapGesture { picked = nil }
             HStack(alignment: .bottom, spacing: 8) {
                 VStack(alignment: .leading, spacing: 1) {
                     Text(bar?.unit ?? period.unit).fontWeight(.semibold)
@@ -281,9 +297,7 @@ private struct Reading: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
                 Spacer(minLength: 0)
-                if let bar, bar.into != nil {
-                    pill("Open") { open(bar) }.accessibilityLabel("Open \(bar.name)")
-                } else if let back {
+                if let back {
                     pill("Back", go: back)
                 }
                 pager("Earlier", "chevron.left", isOn: period.canGoBack) { page(-1) }
@@ -389,6 +403,7 @@ private struct Chart: View {
     @State private var touchedAt: Date?
     /// The bar that was being read when the finger came down.
     @State private var before: Int?
+    @GestureState private var isTouching = false
     private let names = 28.0 // the row under the bars
     private let gutter = 50.0 // the numbers beside them
 
@@ -421,6 +436,8 @@ private struct Chart: View {
             }
             .contentShape(Rectangle())
             .gesture(touch(wide: wide))
+            // iOS can take a touch away without ending it.
+            .onChange(of: isTouching) { if !isTouching { touchedAt = nil } }
         }
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Chart")
@@ -457,6 +474,7 @@ private struct Chart: View {
     /// wide bar opens it. Narrow ones are easy to miss, so those take a second tap.
     private func touch(wide: CGFloat) -> some Gesture {
         DragGesture(minimumDistance: 0)
+            .updating($isTouching) { _, state, _ in state = true }
             .onChanged { finger in
                 if touchedAt == nil {
                     touchedAt = finger.time

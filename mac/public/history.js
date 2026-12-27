@@ -17,7 +17,8 @@ let period = null;
 let picked = null; // the bar being read
 let drawn = ''; // what the bars were drawn from
 let tops = null; // how tall they were, so the next ones can grow from there
-let trail = null; // the name of the period this one was opened from
+let trail = []; // the periods this one was opened from: { name, range, day }
+let isPushed = false; // the browser's Back leads to the last of them
 let still = null; // where the pointer was when a bar was opened
 let isQuiet = false; // the page is moving the focus, not a person
 let onGrow = () => {};
@@ -39,7 +40,7 @@ function headline() {
   const bar = picked === null ? null : period.bars[picked];
   writeFigure((bar ?? period).figure);
   set('figure-unit', (bar ?? period).unit);
-  set('figure-when', bar ? (range === 'day' ? `${period.title}, ${bar.name}` : bar.name) : period.title);
+  set('figure-when', bar ? (range === 'day' ? `${period.title}, ${bar.name}` : bar.name) : period.title + period.since);
   $('chart').classList.toggle('reading', Boolean(bar));
   for (const [i, column] of [...$('bars').children].entries()) column.classList.toggle('picked', i === picked);
 }
@@ -58,18 +59,46 @@ function go(next) {
   window.history.replaceState(here(), '');
 }
 /** What the browser remembers, so Back returns to the same period. */
-const here = () => ({ metric, range, day, trail });
+const here = () => ({ metric, range, day, trail, isPushed });
 /** Goes into a bar or a day. Back, Escape and the button come out again. */
 function open(next) {
   window.history.replaceState(here(), '');
-  trail = period.title;
+  trail = [...trail, { name: period.title, range, day }];
+  isPushed = true;
   window.history.pushState(null, '');
   go(next);
 }
 function restore() {
   const past = window.history.state;
-  if (past?.range) ({ metric, range, day, trail } = past);
-  else trail = null;
+  if (past?.range) ({ metric, range, day, trail, isPushed } = past);
+  else isPushed = false; // came by the menu, so still where you left it
+}
+/** Shows an earlier period again, with the keyboard on the bar you had opened. */
+function comeOut(change) {
+  const opened = period?.span.first;
+  picked = null;
+  change();
+  const index = period?.bars.findIndex((bar) => bar.value !== null && bar.first <= opened && opened <= bar.last) ?? -1;
+  if (index < 0) return;
+  for (const [i, it] of [...$('bars').children].entries()) it.tabIndex = i === index ? 0 : -1;
+  focusQuietly($('bars').children[index]);
+}
+function focusQuietly(element) {
+  isQuiet = true;
+  element?.focus({ preventScroll: true });
+  isQuiet = false;
+}
+function goBack() {
+  if (isPushed) return window.history.back();
+  const { range: to, day: when } = trail.at(-1);
+  trail = trail.slice(0, -1);
+  comeOut(() => go({ range: to, day: when ?? dateOf(Date.now()) }));
+}
+/** Back to now. */
+function goToday(next = {}) {
+  trail = [];
+  isPushed = false;
+  go({ ...next, day: dateOf(Date.now()) });
 }
 
 /** New things come in gently. */
@@ -102,7 +131,10 @@ function stat({ name, value, detail, day: date }) {
   const inside = date ? make('button', '') : figure;
   if (date) {
     inside.type = 'button';
-    inside.addEventListener('click', () => open({ range: 'day', day: date }));
+    inside.addEventListener('click', () => {
+      open({ range: 'day', day: date });
+      focusQuietly($('back'));
+    });
     figure.append(inside);
   }
   inside.append(value);
@@ -139,10 +171,8 @@ function render(isNew = false) {
     if (wasOn) $('history-stats').querySelector('button')?.focus();
   }
   $('welcome').hidden = !isEmpty;
-  $('back').hidden = !trail || isEmpty;
-  if (trail) {
-    set('back-to', ` to ${trail}`);
-  }
+  $('back').hidden = !trail.length || isEmpty;
+  if (trail.length) set('back-to', ` to ${trail.at(-1).name}`);
   // The keyboard mustn't be left on a button that has just turned off.
   const pagers = [[$('earlier'), period.canGoBack, $('later')], [$('later'), period.canGoOn, $('earlier')]];
   const focusedPager = pagers.find(([button]) => button === document.activeElement);
@@ -216,19 +246,31 @@ document.addEventListener('visibilitychange', () => {
 for (const choice of document.querySelectorAll('[name=metric]')) choice.addEventListener('change', () => go({ metric: choice.value }));
 addEventListener('popstate', () => {
   if (location.hash !== '#history' || viewNow() !== 'history') return;
-  restore();
-  picked = null;
-  render(true);
+  // Only the period comes back. Steps or Workouts stays as you left it.
+  const chosen = metric;
+  comeOut(() => {
+    restore();
+    metric = chosen;
+    render(true);
+  });
 });
-$('back').addEventListener('click', () => window.history.back());
+$('back').addEventListener('click', goBack);
+// Choosing what's already chosen goes to now.
+$('past').addEventListener('click', () => {
+  if (viewNow() === 'history' && history) goToday();
+});
 document.addEventListener('keydown', (event) => {
-  if (event.key === 'Escape' && viewNow() === 'history' && trail && !document.querySelector(':popover-open')) window.history.back();
+  if (event.key === 'Escape' && viewNow() === 'history' && trail.length && !document.querySelector(':popover-open')) goBack();
 });
 for (const choice of document.querySelectorAll('[name=range]')) {
+  choice.addEventListener('click', () => {
+    if (choice.value === range && day !== null) goToday();
+  });
   choice.addEventListener('change', () => {
     // From July, "Week" should open a week in July.
     const { last } = spanOf(range, day ?? dateOf(Date.now()));
-    trail = null;
+    trail = [];
+    isPushed = false;
     go({ range: choice.value, day: last });
   });
 }
@@ -258,9 +300,7 @@ $('bars').addEventListener('click', (event) => {
   still = hadKeyboard ? null : { x: event.clientX, y: event.clientY };
   open({ range: bar.into, day: bar.last });
   if (!hadKeyboard) return;
-  isQuiet = true;
-  $('bars').querySelector('[tabindex="0"]')?.focus();
-  isQuiet = false;
+  focusQuietly($('bars').querySelector('[tabindex="0"]'));
 });
 $('bars').addEventListener('keydown', (event) => {
   const by = { ArrowLeft: -1, ArrowRight: 1 }[event.key];

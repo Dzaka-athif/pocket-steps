@@ -238,7 +238,7 @@ fieldset :focus-visible + span { outline: 2px solid var(--blue); outline-offset:
 /* Lists sit on something solid, because words over the hills can't be read. */
 .sheet { position: relative; z-index: 1; min-height: 0; --under: 0.25rem; padding: 0.25rem 1.25rem var(--under); overflow: auto; overscroll-behavior: contain; border: 1px solid #2a3357; border-radius: 0.875rem; background: #0c1126; scrollbar-color: #3c4875 transparent; }
 /* A list that goes on fades at the bottom until you reach its end. */
-.sheet::after { content: ''; position: sticky; bottom: calc(-1 * var(--under)); display: block; height: 3.5rem; margin: -3.5rem -1.25rem 0; background: linear-gradient(transparent, #0c1126 90%); opacity: 0; pointer-events: none; animation: goes-on 1ms linear both; animation-timeline: scroll(nearest); }
+.sheet::after { content: ''; position: sticky; bottom: calc(-1 * var(--under)); display: block; height: 3.5rem; margin: -3.5rem -1.25rem 0; background: linear-gradient(transparent, #0c1126 90%); box-shadow: 0 0.1875rem #0c1126; opacity: 0; pointer-events: none; animation: goes-on 1ms linear both; animation-timeline: scroll(nearest); }
 @keyframes goes-on { from, 90% { opacity: 1; } to { opacity: 0; } }
 #no-workouts:not(:empty) { padding-block: 1rem; color: var(--quiet); text-align: center; }
 .sheet ul { padding: 0; list-style: none; }
@@ -275,7 +275,8 @@ fieldset :focus-visible + span { outline: 2px solid var(--blue); outline-offset:
 .sheet .me { background-image: linear-gradient(var(--blue), var(--blue)); }
 #board-note { color: var(--quiet); }
 #board-note:not(:empty) { margin-top: 0.875rem; }
-#invite-friends, #copy-invite { min-height: 2.75rem; color: var(--blue); }
+#invite-friends, #copy-invite { min-height: 2.75rem; margin: 0.25rem -0.5rem 0; padding: 0 0.5rem; color: var(--blue); }
+:is(#invite-friends, #copy-invite):focus-visible { outline-offset: -2px; }
 .view select { min-height: 2.75rem; max-width: 18rem; margin-inline-start: -0.5rem; padding: 0 0.25rem; border: 0; border-radius: 0.5rem; background: none; color: var(--ink); font: inherit; letter-spacing: inherit; cursor: pointer; }
 .view option { background: #0c1126; font-size: 1rem; }
 
@@ -350,7 +351,10 @@ button.main { flex: none; min-height: 3.25rem; padding: 0 1.75rem; border-radius
   .headline .figure:not(#place) { width: 100%; }
   .stats small { display: block; margin: 0; }
 }
-@media (max-width: 22rem) { .choices label { font-size: 0.75rem; } }
+@media (max-width: 22rem) {
+  .choices label { font-size: 0.75rem; letter-spacing: -0.02em; }
+  #history-stats > :nth-child(3) { display: none; }
+}
 /* No room for figures as well as a list. */
 @media (max-width: 40rem) and (max-height: 46rem) {
   .headline .figure:not(#place) { font-size: 2.75rem; }

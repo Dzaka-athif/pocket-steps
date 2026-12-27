@@ -35,7 +35,8 @@ struct Period {
     struct Row: Equatable { var kind: String, when: String, length: String }
 
     var first: Day, last: Day
-    var title = "", figure = "", unit = ""
+    /// `since` is for the oldest period, which may only be there in part.
+    var title = "", since = "", figure = "", unit = ""
     var value: Int?
     var bars: [Bar] = [], lines: [Line] = [], stats: [Stat] = [], rows: [Row] = []
     /// Why there are no bars, if there aren't any.
@@ -81,6 +82,9 @@ struct Period {
         case .month: first.words(.dateTime.month(.wide).year())
         case .half: Day.words(first, last, "dMMMy")
         case .year: Day.words(first, last, "MMMy")
+        }
+        if length != .day, oldest > first, oldest <= last {
+            since = ", from \(oldest.words(.dateTime.day().month(.abbreviated)))"
         }
         bars = Self.parts(length, first, last)
         switch metric {

@@ -294,7 +294,7 @@ final class WalkTracker: NSObject {
         readingHistory = Task {
             let status = try? await health.statusForAuthorizationRequest(toShare: [], read: History.wanted)
             canAskHealth = status == .shouldRequest
-            var history = await History.read(from: health, and: pedometer)
+            let history = await History.read(from: health, and: pedometer, before: self.history)
             readingHistory = nil
             defer {
                 if readsHistoryAgain {
@@ -302,17 +302,11 @@ final class WalkTracker: NSObject {
                     readHistory()
                 }
             }
-            // Health is locked with the phone, so keep what was read before.
-            if let before = self.history, history.workouts == nil {
-                history.workouts = before.workouts
-                history.days.merge(before.days) { max($0, $1) }
-                history.hours.merge(before.hours) { new, _ in new }
-            }
             self.history = history
-            guard wantsHistory, !history.days.isEmpty else { return }
-            extra = (History.name(of: Date()), history.extraToday)
-            link.send(StepMessage(type: .history, days: history.days, hours: history.hours, workouts: history.workouts))
+            if let more = history.extraToday { extra = (History.name(of: Date()), more) }
             if isWalking { countToday() }
+            guard wantsHistory, !history.days.isEmpty else { return }
+            link.send(StepMessage(type: .history, days: history.days, hours: history.hours, workouts: history.workouts))
         }
     }
 
