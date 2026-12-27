@@ -135,12 +135,12 @@ In `mac`, run `npm run demo` and open http://localhost:4757 for a pretend walk. 
 
 ### Moving to another address
 
-The iPhone app doesn't need a new version for this. It asks https://pocket-steps.vercel.app/app.json where the website is, when it's opened and at most once an hour.
+The iPhone app doesn't need a new version for this. It reads the website's address from the `website` table at Supabase when it's opened, at most once an hour.
 
-1. Add the new address to the project in Vercel and wait until it opens the website. Keep the old one working too: every version of the app asks it first.
-2. Put the new address in `web/app.json`, without `https://`, and push.
+1. Add the new address to the project in Vercel and wait until it opens the website. Keep the old one working too, for people who still have it open or saved.
+2. In Supabase, open Table Editor > `website` and change `address`, without `https://`.
 
-The app only moves once the new address answers with the same `app.json`. Without an answer, it keeps the last address it knew. The code is in `ios/PocketSteps/Site.swift`.
+The app only moves once the help page opens at the new address. Without an answer, it keeps the last address it knew. The code is in `ios/PocketSteps/Site.swift`, and the checks for the table are in `supabase/tests/website.sql`.
 
 Browsers keep their data for each address separately, so people have to scan the code again on the new one, and join the leaderboard again. The App Store listing has its own links to the privacy and help pages: change them there too.
 

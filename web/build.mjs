@@ -9,10 +9,6 @@ import { fileURLToPath } from 'node:url';
 const at = (file) => fileURLToPath(new URL(file, import.meta.url));
 const copy = (files) => Promise.all(Object.entries(files).map(([to, from]) => cp(at(from), at(`dist/${to}`))));
 
-// The iPhone app reads its address from here, so a typo must not go out.
-const { site } = JSON.parse(await readFile(at('app.json'), 'utf8'));
-if (!/^([a-z0-9-]+\.)+[a-z][a-z0-9-]+$/.test(site)) throw new Error(`Not a plain address in web/app.json: ${site}`);
-
 await rm(at('dist'), { recursive: true, force: true });
 await cp(at('../mac/public'), at('dist'), { recursive: true });
 await cp(at('../mac/public'), at('dist/demo'), { recursive: true });
@@ -20,7 +16,6 @@ await copy({
   'walk.js': '../mac/walk.mjs',
   'year.js': '../mac/year.mjs',
   'boards.js': '../mac/boards.mjs',
-  'app.json': 'app.json',
   'link.js': 'link.js',
   'receiver.js': 'receiver.js',
   'source.js': 'source.js',
