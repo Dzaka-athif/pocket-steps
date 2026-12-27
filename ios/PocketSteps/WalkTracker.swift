@@ -42,6 +42,7 @@ final class WalkTracker: NSObject {
     @ObservationIgnored private var extra = (day: "", steps: 0)
     @ObservationIgnored private var wantsDays = false
     @ObservationIgnored private var readingDays: Task<Void, Never>?
+    @ObservationIgnored private var readsDaysAgain = false
     @ObservationIgnored private var cadence: Double?
     @ObservationIgnored private var sampleAt: Date?
     @ObservationIgnored private var lastNewSteps = Date.distantPast
@@ -283,12 +284,23 @@ final class WalkTracker: NSObject {
             canAddHistory = false
             return
         }
-        guard readingDays == nil else { return }
+        // Closing the Health request makes the app active, which starts reading just before
+        // the answer counts. So read once more, or the older days would be missed.
+        guard readingDays == nil else {
+            readsDaysAgain = true
+            return
+        }
         readingDays = Task {
             let status = try? await health.statusForAuthorizationRequest(toShare: [], read: [DailySteps.stepCount])
             canAddHistory = wantsDays && status == .shouldRequest
             let days = await DailySteps.read(from: health, and: pedometer)
             readingDays = nil
+            defer {
+                if readsDaysAgain {
+                    readsDaysAgain = false
+                    sendDays()
+                }
+            }
             guard wantsDays, !days.totals.isEmpty else { return }
             extra = (DailySteps.name(of: Date()), days.extraToday)
             link.send(StepMessage(type: .days, days: days.totals))
