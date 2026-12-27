@@ -14,8 +14,7 @@ struct WalkScreen: View {
     let pairingProblem: String?
     let toggleWalk: () -> Void
     let forgetMac: () -> Void
-    /// Set while the Mac could show the past year from Health.
-    let addHistory: (() -> Void)?
+    let showHistory: () -> Void
 
     @State private var rings = 0
     @State private var flashes = 0
@@ -104,7 +103,6 @@ struct WalkScreen: View {
             }
             .allowsHitTesting(false)
 
-            if let addHistory, !isWalking { historyOffer(addHistory).padding(.top, 20) }
             walkButton.padding(.top, 20)
         }
         .padding(.horizontal, 20)
@@ -152,19 +150,32 @@ struct WalkScreen: View {
 
     private var header: some View {
         HStack(alignment: .firstTextBaseline, spacing: 16) {
-            Text(macText)
-                .foregroundStyle(Theme.quiet)
-                .fixedSize(horizontal: false, vertical: true)
-            Spacer(minLength: 0)
             if mac != .unpaired, !isWalking {
-                Button(action: forgetMac) {
-                    Text("Forget Mac")
-                        .foregroundStyle(Theme.blue)
-                        .frame(minHeight: 44)
-                        .contentShape(Rectangle())
+                Menu {
+                    Button("Forget this Mac", role: .destructive, action: forgetMac)
+                } label: {
+                    HStack(spacing: 5) {
+                        Text(macText).multilineTextAlignment(.leading)
+                        Image(systemName: "chevron.down").font(.caption2.weight(.semibold))
+                    }
+                    .foregroundStyle(Theme.quiet)
+                    .frame(minHeight: 44)
+                    .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+            } else {
+                Text(macText)
+                    .foregroundStyle(Theme.quiet)
+                    .fixedSize(horizontal: false, vertical: true)
             }
+            Spacer(minLength: 0)
+            Button(action: showHistory) {
+                Text("History")
+                    .foregroundStyle(Theme.blue)
+                    .frame(minHeight: 44)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
         }
         .font(.subheadline)
         .frame(minHeight: 44)
@@ -198,24 +209,6 @@ struct WalkScreen: View {
                 .font(.title2.weight(.semibold).monospacedDigit())
         }
         .accessibilityElement(children: .combine)
-    }
-
-    private func historyOffer(_ add: @escaping () -> Void) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Text("Your Mac can show your past year.")
-                .foregroundStyle(Theme.quiet)
-                .fixedSize(horizontal: false, vertical: true)
-            Button(action: add) {
-                Text("Allow steps and workouts from Health")
-                    .foregroundStyle(Theme.blue)
-                    .multilineTextAlignment(.leading)
-                    .frame(minHeight: 44)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-        }
-        .font(.subheadline)
-        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private var walkButton: some View {
@@ -257,7 +250,7 @@ struct WalkScreen: View {
 }
 
 /// Where the number stands and where the ground is, passed to the scene behind the words.
-private struct Places: PreferenceKey {
+struct Places: PreferenceKey {
     struct Spots {
         var number, ground: Anchor<CGRect>?
     }

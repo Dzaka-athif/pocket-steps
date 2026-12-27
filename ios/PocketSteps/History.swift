@@ -1,7 +1,7 @@
 import CoreMotion
 import HealthKit
 
-/// Total steps for each day of the past year, and the workouts in Health, for your Mac.
+/// Steps for each day and hour of the past year, and workouts, for this iPhone and your Mac.
 ///
 /// The motion sensor knows the last 7 days and can be read while the phone is locked.
 /// Health also knows older days, workouts and steps from an Apple Watch, but only after
@@ -12,14 +12,33 @@ struct History: Sendable {
         /// Milliseconds since 1970.
         var start: Double
         var seconds: Double
+        /// Only for walks counted here.
+        var steps: Int?
     }
 
     /// Like "2026-12-27", in this phone's time zone.
     var days: [String: Int] = [:]
+    /// Steps in each of the 24 hours of those days.
+    var hours: [String: [Int]] = [:]
     /// Missing when Health couldn't be read, so the Mac keeps what it has.
     var workouts: [Workout]?
+    /// The walks counted here.
+    var walks: [Workout] = []
     /// Steps today that Health has and the motion sensor doesn't, such as from a watch.
     var extraToday = 0
+
+    var isEmpty: Bool { days.isEmpty && allWorkouts.isEmpty }
+
+    /// With today as it is during a walk. New steps belong to this hour.
+    func adding(today steps: Int, at now: Date = Date()) -> History {
+        var next = self
+        let day = Self.name(of: now)
+        next.days[day] = max(days[day] ?? 0, steps)
+        var counts = hours[day] ?? Array(repeating: 0, count: 24)
+        counts[Calendar.current.component(.hour, from: now)] += max(0, (next.days[day] ?? 0) - counts.reduce(0, +))
+        next.hours[day] = counts
+        return next
+    }
 
     private static let stepCount = HKQuantityType(.stepCount)
     static let wanted: Set<HKObjectType> = [stepCount, HKObjectType.workoutType()]
@@ -39,8 +58,13 @@ struct History: Sendable {
         let sensed = await sensed(by: pedometer, until: now)
         // Both fail while the phone is locked.
         let recorded = (try? await recorded(in: health, from: first, until: now)) ?? [:]
+        found.hours = (try? await recordedHours(in: health, from: first, until: now)) ?? [:]
         found.workouts = try? await workouts(in: health, from: first, until: now)
         found.days = sensed.merging(recorded) { max($0, $1) }
+        for (day, steps) in sensed where steps > (recorded[day] ?? 0) {
+            found.hours[day] = await sensedHours(of: day, by: pedometer, until: now)
+        }
+        found.walks = WalkStore.load()
         let today = name(of: now)
         if let counted = sensed[today] { found.extraToday = max(0, (recorded[today] ?? 0) - counted) }
         return found
@@ -63,25 +87,56 @@ struct History: Sendable {
         return totals
     }
 
+    private static func sensedHours(of name: String, by pedometer: CMPedometer, until now: Date) async -> [Int]? {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = .current
+        guard let day = Day(name), let start = calendar.dateInterval(of: .day, for: now.addingTimeInterval(Double(day.number - Day(of: now).number) * 86400)) else { return nil }
+        var counts = Array(repeating: 0, count: 24)
+        var hour = start.start
+        while hour < min(start.end, now) {
+            let end = min(hour.addingTimeInterval(3600), now)
+            let steps = await withCheckedContinuation { done in
+                pedometer.queryPedometerData(from: hour, to: end) { data, _ in done.resume(returning: data?.numberOfSteps.intValue ?? 0) }
+            }
+            counts[calendar.component(.hour, from: hour)] += steps
+            hour = end
+        }
+        return counts
+    }
+
     private static func recorded(in health: HKHealthStore, from first: Date, until now: Date) async throws -> [String: Int] {
+        var totals: [String: Int] = [:]
+        try await sums(in: health, from: first, until: now, every: DateComponents(day: 1)) { totals[name(of: $0)] = Int($1) }
+        return totals
+    }
+
+    private static func recordedHours(in health: HKHealthStore, from first: Date, until now: Date) async throws -> [String: [Int]] {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = .current
+        var counts: [String: [Int]] = [:]
+        try await sums(in: health, from: first, until: now, every: DateComponents(hour: 1)) { start, steps in
+            // The hour that repeats when the clocks go back is added to itself.
+            counts[name(of: start), default: Array(repeating: 0, count: 24)][calendar.component(.hour, from: start)] += Int(steps.rounded())
+        }
+        return counts
+    }
+
+    private static func sums(in health: HKHealthStore, from first: Date, until now: Date, every: DateComponents, add: (Date, Double) -> Void) async throws {
         let wanted = NSCompoundPredicate(andPredicateWithSubpredicates: [
             HKQuery.predicateForSamples(withStart: first, end: now),
             // Steps typed into Health by hand don't count.
             NSPredicate(format: "metadata.%K != YES", HKMetadataKeyWasUserEntered),
         ])
         // Health removes the overlap between a phone and a watch.
-        let days = try await HKStatisticsCollectionQueryDescriptor(
+        let found = try await HKStatisticsCollectionQueryDescriptor(
             predicate: .quantitySample(type: stepCount, predicate: wanted),
             options: .cumulativeSum,
             anchorDate: first,
-            intervalComponents: DateComponents(day: 1)
+            intervalComponents: every
         ).result(for: health)
-        var totals: [String: Int] = [:]
-        days.enumerateStatistics(from: first, to: now) { day, _ in
-            guard let steps = day.sumQuantity()?.doubleValue(for: .count()) else { return }
-            totals[name(of: day.startDate)] = Int(steps)
+        for part in found.statistics() {
+            if let steps = part.sumQuantity()?.doubleValue(for: .count()) { add(part.startDate, steps) }
         }
-        return totals
     }
 
     private static func workouts(in health: HKHealthStore, from first: Date, until now: Date) async throws -> [Workout] {

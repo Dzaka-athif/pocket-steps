@@ -11,6 +11,7 @@ import { startServer } from '../server.mjs';
 
 const DAY = 86_400_000;
 const ago = (days) => dateOf(new Date().setHours(12) - days * DAY);
+const hours = (some) => Array.from({ length: 24 }, (_, hour) => some[hour] ?? 0);
 const HEADER = 'received_at,seq,steps,today,app_in_background,ms_since_last_message,ms_since_step_was_counted\n';
 
 async function withHistory(run) {
@@ -40,7 +41,7 @@ test('a locked phone, which knows less, takes nothing away', () =>
     const run = { kind: 'Run', start: Date.now() - 3 * DAY, seconds: 1800 };
     await history.keep({ days: { [ago(1)]: 9000, [ago(200)]: 7000 }, workouts: [run] });
     await history.keep({ days: { [ago(1)]: 6000 }, workouts: null });
-    assert.deepEqual(await history.read(null), { days: { [ago(1)]: 9000, [ago(200)]: 7000 }, workouts: [run] });
+    assert.deepEqual(await history.read(null), { days: { [ago(1)]: 9000, [ago(200)]: 7000 }, hours: {}, workouts: [run] });
     await history.keep({ days: {}, workouts: [] });
     assert.deepEqual((await history.read(null)).workouts, [], 'A workout deleted in Health should go');
   }));
@@ -60,10 +61,31 @@ test('lists finished walks from the logs, and today as it grows', () =>
     await writeFile(path.join(logDir, 'empty.csv'), HEADER);
     await writeFile(path.join(logDir, 'still.csv'), `${HEADER}${at(0)},1,0,,false,0,\n`);
     await writeFile(path.join(logDir, 'now.csv'), `${HEADER}${at(9000)},1,50,,false,0,0\n`);
-    const walk = { id: 'now', ended: false, day: ago(0), today: 4200 };
+    await history.keep({ days: { [ago(0)]: 4000 }, hours: { [ago(0)]: hours({ 8: 4000 }) }, workouts: null });
+    const walk = { id: 'now', ended: false, day: ago(0), today: 4200, lastStepAt: new Date().setHours(9, 30) };
     const first = await history.read(walk);
-    assert.deepEqual(first, { days: { [ago(0)]: 4200 }, workouts: [{ kind: 'Pocket Steps walk', start, seconds: 600, steps: 900 }] });
+    assert.deepEqual(first, { days: { [ago(0)]: 4200 }, hours: { [ago(0)]: hours({ 8: 4000, 9: 200 }) }, workouts: [{ kind: 'Walk', start, seconds: 600, steps: 900 }] });
     assert.equal((await history.read({ ...walk, ended: true })).workouts.length, 2);
+  }));
+
+test('shows a walk once when a watch recorded it too', () =>
+  withHistory(async ({ history, logDir }) => {
+    const start = Date.now() - 2 * DAY;
+    const at = (seconds) => new Date(start + seconds * 1000).toISOString();
+    await writeFile(path.join(logDir, 'done.csv'), `${HEADER}${at(0)},1,0,,false,0,\n${at(1800)},2,3000,,true,0,0\n`);
+    const watch = { kind: 'Walk', start: start + 60_000, seconds: 1700 };
+    const later = { kind: 'Walk', start: start + 7_200_000, seconds: 1700 };
+    const yoga = { kind: 'Yoga', start, seconds: 1800 };
+    await history.keep({ days: {}, workouts: [watch, later, yoga] });
+    const { workouts } = await history.read(null);
+    assert.deepEqual(new Set(workouts), new Set([later, yoga, { kind: 'Walk', start, seconds: 1800, steps: 3000 }]));
+  }));
+
+test('keeps the hours that go with the higher count', () =>
+  withHistory(async ({ history }) => {
+    await history.keep({ days: { [ago(1)]: 900 }, hours: { [ago(1)]: hours({ 7: 900 }) }, workouts: null });
+    await history.keep({ days: { [ago(1)]: 500 }, hours: { [ago(1)]: hours({ 7: 500 }) }, workouts: null });
+    assert.deepEqual((await history.read(null)).hours[ago(1)], hours({ 7: 900 }));
   }));
 
 test('belongs to the paired iPhone, and only this Mac can read it', async () => {
@@ -84,7 +106,8 @@ test('belongs to the paired iPhone, and only this Mac can read it', async () => 
     // As long as the longest one a phone sends.
     const workouts = Array.from({ length: 1000 }, (_, i) => ({ kind: 'Strength training', start: Date.now() - i * 60_000, seconds: 3600 }));
     const year = Object.fromEntries(Array.from({ length: 366 }, (_, i) => [ago(i), 12345]));
-    assert.deepEqual(await phone.send({ type: 'history', seq: 1, days: year, workouts }), { ack: 1, history: true });
+    const byHour = Object.fromEntries(Object.keys(year).map((day) => [day, Array(24).fill(12345)]));
+    assert.deepEqual(await phone.send({ type: 'history', seq: 1, days: year, hours: byHour, workouts }), { ack: 1, history: true });
     assert.ok(Object.keys(await days()).length >= 365);
     const status = await new Promise((resolve) => {
       http.get({ port: server.httpPort, host: '127.0.0.1', path: '/history', headers: { host: 'evil.example' } }, (res) => {

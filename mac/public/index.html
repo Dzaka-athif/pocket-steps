@@ -12,6 +12,11 @@
 <div class="sky" id="sky"></div>
 <header>
   <p>Pocket Steps</p>
+  <nav id="views" aria-label="Views" hidden>
+    <a href="#walk">Walk<span id="walk-now" hidden></span></a>
+    <a href="#history" id="past">History</a>
+    <a href="#leaderboard" id="leaderboard">Leaderboard</a>
+  </nav>
 </header>
 <main id="main">
   <section class="walk" id="walk" hidden>
@@ -39,6 +44,94 @@
     <p id="problem-help"></p>
   </div>
 
+  <section class="view" id="history-view" aria-labelledby="history-title" hidden>
+    <h1 class="unseen" id="history-title">History</h1>
+    <div class="view-top">
+      <fieldset class="subject">
+        <legend class="unseen">Show</legend>
+        <label><input type="radio" name="metric" value="steps" checked><span>Steps</span></label>
+        <label><input type="radio" name="metric" value="workouts"><span>Workouts</span></label>
+      </fieldset>
+      <fieldset class="choices">
+        <legend class="unseen">Period</legend>
+        <label><input type="radio" name="range" value="day"><span>Day</span></label>
+        <label><input type="radio" name="range" value="week"><span>Week</span></label>
+        <label><input type="radio" name="range" value="month" checked><span>Month</span></label>
+        <label><input type="radio" name="range" value="half"><span>6 months</span></label>
+        <label><input type="radio" name="range" value="year"><span>Year</span></label>
+      </fieldset>
+    </div>
+    <p class="view-problem" id="history-problem" role="alert"></p>
+    <div class="headline">
+      <p class="figure" id="figure"></p>
+      <div class="about">
+        <p id="figure-unit"></p>
+        <p class="when"><span id="figure-when" aria-live="polite"></span></p>
+      </div>
+      <div class="pager">
+        <button id="earlier" type="button" aria-label="Earlier"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M12.5 4 6.5 10l6 6"/></svg></button>
+        <button id="later" type="button" aria-label="Later"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m7.5 4 6 6-6 6"/></svg></button>
+      </div>
+    </div>
+    <div class="chart" id="chart">
+      <div class="lines" id="lines" aria-hidden="true"></div>
+      <div class="bars" id="bars" role="group" aria-label="Chart"></div>
+      <p id="chart-empty"></p>
+    </div>
+    <div class="sheet" id="workout-list" tabindex="0" role="region" aria-label="Workouts" hidden>
+      <ul id="workout-rows"></ul>
+    </div>
+    <div class="welcome" id="welcome" hidden>
+      <h2>Your past year belongs here</h2>
+      <p>Open Pocket Steps on your iPhone, tap History, then allow steps and workouts from Health. They stay on your iPhone and this Mac.</p>
+    </div>
+  </section>
+  <section class="view" id="board-view" aria-labelledby="board-title" hidden>
+    <h1 class="unseen" id="board-title">Leaderboard</h1>
+    <form id="join" hidden>
+      <h2>See who’s walking right now</h2>
+      <label for="nickname">Nickname</label>
+      <div class="field">
+        <input id="nickname" name="nickname" maxlength="24" autocomplete="off" spellcheck="false" required>
+        <button class="main" type="submit">Join</button>
+      </div>
+      <p>Everyone can see your nickname, the walk you’re on, and your steps for today, yesterday, this week and this month. Whole days count, not only walks.</p>
+      <p>Your total for each day since the start of last month is sent, but the times you walked aren’t kept. You can delete yourself at any time.</p>
+    </form>
+    <div class="view-top" id="board-top" hidden>
+      <p class="subject" id="board-name">Everyone</p>
+      <div class="subject" id="which-field" hidden>
+        <label class="unseen" for="which">Board</label>
+        <select id="which"></select>
+      </div>
+      <fieldset class="choices">
+        <legend class="unseen">Period</legend>
+        <label><input type="radio" name="period" value="today" checked><span>Today</span></label>
+        <label><input type="radio" name="period" value="yesterday"><span>Yesterday</span></label>
+        <label><input type="radio" name="period" value="week"><span>Week</span></label>
+        <label><input type="radio" name="period" value="month"><span>Month</span></label>
+      </fieldset>
+    </div>
+    <p class="view-problem" id="board-problem" role="alert"></p>
+    <div id="standings" hidden>
+      <div class="headline">
+        <p class="figure" id="place"></p>
+        <div class="about">
+          <p id="place-of"></p>
+          <p class="when" id="board-caption"></p>
+        </div>
+      </div>
+      <div class="sheet" id="standing-list">
+        <table id="table">
+          <thead><tr><th class="place" scope="col"><span class="unseen">Place</span></th><th class="name" scope="col">Name</th><th class="now" scope="col">Live</th><th class="steps" scope="col" id="steps-name">Today</th></tr></thead>
+          <tbody id="rows"></tbody>
+        </table>
+        <p id="board-note"></p>
+        <button id="invite-friends" type="button" popovertarget="board">Walk with friends</button>
+      </div>
+    </div>
+  </section>
+
   <div class="space" id="space"></div>
 </main>
 <canvas id="land" aria-hidden="true"></canvas>
@@ -48,9 +141,9 @@
     <div><dt id="pace-name">Steps a minute</dt><dd id="pace">–</dd></div>
     <div id="today-stat"><dt>Today</dt><dd id="today">–</dd></div>
   </dl>
+  <dl class="stats" id="history-stats" hidden></dl>
   <div class="actions">
-    <button id="past" type="button" popovertarget="history" hidden>History</button>
-    <button id="leaderboard" type="button" popovertarget="board" hidden>Leaderboard</button>
+    <button id="groups" type="button" popovertarget="board" hidden>Groups and settings</button>
     <button id="float" type="button" hidden>Keep on top</button>
     <button id="options" type="button" popovertarget="panel" hidden>Options</button>
   </div>
@@ -62,88 +155,31 @@
     <div><dt>Last new steps</dt><dd id="updated">–</dd></div>
     <div><dt>Longest wait for new steps</dt><dd id="gap">–</dd></div>
   </dl>
-  <p>Encrypted, and only from the iPhone you paired.</p>
+  <p>Encrypted, and only from the iPhone you paired. Your history stays on your iPhone and this Mac.</p>
 </div>
-<section class="panel board" id="board" popover aria-labelledby="board-title">
-  <h2 id="board-title">Leaderboard</h2>
-  <p class="board-problem" id="board-problem" role="alert"></p>
-
-  <form id="join" hidden>
-    <p>See who’s walking right now, and how your steps compare.</p>
-    <label for="nickname">Nickname</label>
-    <div class="field">
-      <input id="nickname" name="nickname" maxlength="24" autocomplete="off" spellcheck="false" required>
-      <button type="submit">Join</button>
-    </div>
-    <p>Everyone can see your nickname, the walk you’re on, and your steps for today, yesterday, this week and this month. Whole days count, not only walks. Your total for each day since the start of last month is sent, but the times you walked aren’t kept. You can delete yourself at any time.</p>
+<section class="panel board" id="board" popover aria-labelledby="groups-title">
+  <h2 id="groups-title">Groups and settings</h2>
+  <p class="view-problem" id="groups-problem" role="alert"></p>
+  <div id="own-group" hidden>
+    <p>Invite code for <strong id="own-name"></strong></p>
+    <div class="field"><code id="invite"></code><button id="copy" type="button">Copy</button></div>
+    <p>Friends need Pocket Steps on their own Mac and iPhone.</p>
+    <button id="leave" type="button">Leave this group</button>
+  </div>
+  <form id="make">
+    <label for="group-name">Make a group</label>
+    <div class="field"><input id="group-name" maxlength="40" placeholder="Group name" autocomplete="off" required><button type="submit">Make</button></div>
   </form>
-
-  <div id="standings" hidden>
-    <div id="which-field" hidden>
-      <label class="unseen" for="which">Board</label>
-      <select id="which"></select>
-    </div>
-    <fieldset class="periods">
-      <legend class="unseen">Period</legend>
-      <label><input type="radio" name="period" value="today" checked><span>Today</span></label>
-      <label><input type="radio" name="period" value="yesterday"><span>Yesterday</span></label>
-      <label><input type="radio" name="period" value="week"><span>Week</span></label>
-      <label><input type="radio" name="period" value="month"><span>Month</span></label>
-    </fieldset>
-    <p id="board-caption"></p>
-    <table id="table">
-      <thead><tr><th class="place" scope="col"><span class="unseen">Place</span></th><th class="name" scope="col">Name</th><th class="now" scope="col">Live</th><th class="steps" scope="col" id="steps-name">Today</th></tr></thead>
-      <tbody id="rows"></tbody>
-    </table>
-    <p id="board-note"></p>
-
-    <div id="own-group" hidden>
-      <p>Invite code</p>
-      <div class="field"><code id="invite"></code><button id="copy" type="button">Copy</button></div>
-      <p>Friends need Pocket Steps on their own Mac and iPhone.</p>
-      <button id="leave" type="button">Leave this group</button>
-    </div>
-
-    <details id="manage">
-      <summary>Groups and settings</summary>
-      <form id="make">
-        <label for="group-name">Make a group</label>
-        <div class="field"><input id="group-name" maxlength="40" placeholder="Group name" autocomplete="off" required><button type="submit">Make</button></div>
-      </form>
-      <form id="enter">
-        <label for="code-given">Join a group</label>
-        <div class="field"><input id="code-given" placeholder="Invite code" autocomplete="off" spellcheck="false" required><button type="submit">Join</button></div>
-      </form>
-      <form id="rename">
-        <label for="rename-to">Your nickname</label>
-        <div class="field"><input id="rename-to" maxlength="24" autocomplete="off" spellcheck="false" required><button type="submit">Save</button></div>
-      </form>
-      <div id="global-field"><label class="check"><input id="global" type="checkbox"> Show me to everyone</label></div>
-      <div><button id="delete" type="button">Delete me from the leaderboard</button></div>
-    </details>
-  </div>
-</section>
-<section class="panel board history" id="history" popover aria-labelledby="history-title">
-  <div class="history-main">
-    <div class="history-top">
-      <h2 id="history-title">History</h2>
-      <fieldset class="periods">
-        <legend class="unseen">Show</legend>
-        <label><input type="radio" name="show" value="steps" checked><span>Steps</span></label>
-        <label><input type="radio" name="show" value="workouts"><span>Workouts</span></label>
-      </fieldset>
-    </div>
-    <p class="board-problem" id="history-problem" role="alert"></p>
-    <p id="history-summary"></p>
-    <fieldset class="months" id="months"><legend class="unseen">Month</legend></fieldset>
-    <p id="month-hint"></p>
-    <p id="history-note"></p>
-  </div>
-  <div class="history-list" id="history-list" tabindex="0" role="region" aria-labelledby="month-name">
-    <h3 id="month-name"></h3>
-    <p id="month-summary"></p>
-    <table><thead class="unseen"><tr><th scope="col" id="what-name">Day</th><th scope="col" id="value-name">Steps</th></tr></thead><tbody id="history-rows"></tbody></table>
-  </div>
+  <form id="enter">
+    <label for="code-given">Join a group</label>
+    <div class="field"><input id="code-given" placeholder="Invite code" autocomplete="off" spellcheck="false" required><button type="submit">Join</button></div>
+  </form>
+  <form id="rename">
+    <label for="rename-to">Your nickname</label>
+    <div class="field"><input id="rename-to" maxlength="24" autocomplete="off" spellcheck="false" required><button type="submit">Save</button></div>
+  </form>
+  <div id="global-field"><label class="check"><input id="global" type="checkbox"> Show me to everyone</label></div>
+  <div><button id="delete" type="button">Delete me from the leaderboard</button></div>
 </section>
 <p class="unseen" id="status" role="status"></p>
 <script type="module" src="/page.js"></script>

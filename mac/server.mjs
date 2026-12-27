@@ -214,6 +214,8 @@ export async function startServer({
     '/digits.js': ['digits.js', 'text/javascript; charset=utf-8'],
     '/grain.svg': ['grain.svg', 'image/svg+xml'],
     '/board.js': ['board.js', 'text/javascript; charset=utf-8'],
+    '/views.js': ['views.js', 'text/javascript; charset=utf-8'],
+    '/periods.js': ['periods.js', 'text/javascript; charset=utf-8'],
     '/history.js': ['history.js', 'text/javascript; charset=utf-8'],
     '/float.js': ['float.js', 'text/javascript; charset=utf-8'],
     '/qr.js': ['qr.js', 'text/javascript; charset=utf-8'],

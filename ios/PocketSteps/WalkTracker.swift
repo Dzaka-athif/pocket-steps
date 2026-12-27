@@ -22,8 +22,10 @@ final class WalkTracker: NSObject {
     /// Something that stops steps from being counted or sent while locked.
     private(set) var walkProblem: String?
     private(set) var pairingProblem: String?
-    /// The Mac can show the past year, and this phone hasn't been asked for Health yet.
-    private(set) var canAddHistory = false
+    /// The past year, once it has been read.
+    private(set) var history: History?
+    /// This phone hasn't been asked for Health yet.
+    private(set) var canAskHealth = false
 
     @ObservationIgnored private let pedometer = CMPedometer()
     @ObservationIgnored private let health = HKHealthStore()
@@ -59,7 +61,7 @@ final class WalkTracker: NSObject {
             onWantsHistory: { [weak self] wantsHistory in
                 Task { @MainActor in
                     self?.wantsHistory = wantsHistory
-                    self?.sendHistory()
+                    self?.readHistory()
                 }
             }
         )
@@ -220,7 +222,10 @@ final class WalkTracker: NSObject {
         walkProblem = nil
         updatePace()
         stopWorkout()
-        sendHistory()
+        if steps > 0, let startedAt, let endedAt {
+            WalkStore.add(.init(kind: "Walk", start: startedAt.milliseconds.rounded(), seconds: endedAt.timeIntervalSince(startedAt).rounded(), steps: steps))
+        }
+        readHistory()
     }
 
     // MARK: Steps
@@ -272,18 +277,14 @@ final class WalkTracker: NSObject {
         todayName = nil
         otherStepsToday = nil
         if isWalking { countToday() }
-        sendHistory()
+        readHistory()
     }
 
     // MARK: History
 
-    /// Sends the past year to the Mac. Called when it connects, when the app is opened,
-    /// when a walk ends and when a day does.
-    func sendHistory() {
-        guard wantsHistory else {
-            canAddHistory = false
-            return
-        }
+    /// Reads the past year, and sends it to the Mac if that can show it. Called when the Mac
+    /// connects, when the app is opened, when a walk ends and when a day does.
+    func readHistory() {
         // Closing the Health request makes the app active, which starts reading just before
         // the answer counts. So read once more, or the older days would be missed.
         guard readingHistory == nil else {
@@ -292,27 +293,34 @@ final class WalkTracker: NSObject {
         }
         readingHistory = Task {
             let status = try? await health.statusForAuthorizationRequest(toShare: [], read: History.wanted)
-            canAddHistory = wantsHistory && status == .shouldRequest
-            let history = await History.read(from: health, and: pedometer)
+            canAskHealth = status == .shouldRequest
+            var history = await History.read(from: health, and: pedometer)
             readingHistory = nil
             defer {
                 if readsHistoryAgain {
                     readsHistoryAgain = false
-                    sendHistory()
+                    readHistory()
                 }
             }
+            // Health is locked with the phone, so keep what was read before.
+            if let before = self.history, history.workouts == nil {
+                history.workouts = before.workouts
+                history.days.merge(before.days) { max($0, $1) }
+                history.hours.merge(before.hours) { new, _ in new }
+            }
+            self.history = history
             guard wantsHistory, !history.days.isEmpty else { return }
             extra = (History.name(of: Date()), history.extraToday)
-            link.send(StepMessage(type: .history, days: history.days, workouts: history.workouts))
+            link.send(StepMessage(type: .history, days: history.days, hours: history.hours, workouts: history.workouts))
             if isWalking { countToday() }
         }
     }
 
     /// Asks for steps and workouts in Health. iOS never says whether the answer was no, so
     /// the request goes away either way.
-    func addHistory() async {
+    func allowHealth() async {
         try? await health.requestAuthorization(toShare: [], read: History.wanted)
-        sendHistory()
+        readHistory()
     }
 
     private func updatePace() {

@@ -1,4 +1,6 @@
-// The leaderboard panel. Talks only to this Mac's server, which talks to the database.
+import { onView, viewNow } from '/views.js';
+
+// The leaderboard view. Talks only to this Mac's server, which talks to the database.
 
 const $ = (id) => document.getElementById(id);
 const REFRESH_MS = 10_000; // as often as walks are sent
@@ -14,7 +16,16 @@ let asked = 0; // so a slow answer never replaces a newer one
 const set = (id, text) => {
   if ($(id).textContent !== text) $(id).textContent = text;
 };
-const isOpen = () => $('board').matches(':popover-open');
+const isOpen = () => viewNow() === 'leaderboard';
+let onGrow = () => {};
+const order = new Intl.PluralRules('en', { type: 'ordinal' });
+const placeName = (place) => `${number.format(place)}${{ one: 'st', two: 'nd', few: 'rd' }[order.select(place)] ?? 'th'}`;
+/** Said where the person is looking. */
+const say = (problem) => {
+  const isInPanel = $('board').matches(':popover-open');
+  set('groups-problem', isInPanel ? problem : '');
+  set('board-problem', isInPanel ? '' : problem);
+};
 
 /** Asks this Mac's server. Throws a message to show. */
 async function ask(path, body) {
@@ -33,7 +44,7 @@ async function refresh() {
     if (turn !== asked) return;
     shown = answer;
     shownBoard = board;
-    set('board-problem', '');
+    say('');
     render();
   } catch (error) {
     if (turn !== asked) return;
@@ -41,26 +52,27 @@ async function refresh() {
     const isSame = shown?.me && board === shownBoard;
     if (shown?.me && !isSame) {
       $('table').hidden = true;
-      set('board-caption', '');
+      for (const id of ['board-caption', 'place', 'place-of']) set(id, '');
       set('board-note', '');
     }
-    set('board-problem', isSame ? `${error.message} These steps may be out of date.` : error.message);
+    say(isSame ? `${error.message} These steps may be out of date.` : error.message);
   }
 }
 
 function caption() {
   const [first, last] = [shown.dates.first, shown.dates.last].map((date) => new Date(date));
-  if (period === 'today') return 'Moves while people walk.';
+  if (period === 'today') return 'Today so far';
   if (period === 'yesterday') return day.format(first);
   const range = day.formatRange(first, last);
   // On a Monday, or the 1st, the board still shows the one that just finished.
   const now = new Date();
   const isOver = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) > last.getTime();
-  return isOver ? `Last ${period}, ${range}` : `${range}. Each day is added when it ends.`;
+  return isOver ? `Last ${period}, ${range}` : range;
 }
 
 function row({ place, nickname, live, steps, isMe }) {
   const line = document.createElement('tr');
+  line.style.setProperty('--share', steps / Math.max(shown.rows[0].steps, 1));
   if (isMe) line.className = 'me';
   const cell = (text, className, tag = 'td') => {
     const it = document.createElement(tag);
@@ -85,7 +97,7 @@ function row({ place, nickname, live, steps, isMe }) {
 function render() {
   const { me } = shown;
   $('join').hidden = Boolean(me);
-  $('standings').hidden = !me;
+  $('standings').hidden = $('board-top').hidden = $('groups').hidden = !me;
   if (!me) return;
 
   // Rebuilt only when it changes, or an open menu would close.
@@ -97,6 +109,7 @@ function render() {
   }
   $('which').value = group;
   $('which-field').hidden = shown.groups.length === 0;
+  $('board-name').hidden = shown.groups.length > 0;
 
   set('board-caption', caption());
   set('steps-name', { today: 'Today', yesterday: 'Yesterday', week: 'Week', month: 'Month' }[period]);
@@ -104,15 +117,24 @@ function render() {
   $('table').hidden = shown.rows.length === 0;
 
   const own = shown.groups.find((g) => g.id === group);
+  const mine = shown.rows.find((it) => it.isMe);
+  set('place', mine ? placeName(mine.place) : '–');
+  set('place-of', !mine ? 'Not placed yet' : shown.rows.length === 1 ? 'The only one here so far' : `Your place, with ${number.format(mine.steps)} steps`);
+  onGrow(mine?.steps ?? 0);
   let note = '';
   if (own?.people === 1) note = 'Just you so far. Send a friend the invite code.';
   else if (!shown.rows.length) note = period === 'today' ? 'Nobody has walked yet today. Start a walk to go first.' : 'No finished days with steps yet.';
   else if (!own && !shown.me.isGlobal) note = 'You’re not on this board.';
+  else if (['week', 'month'].includes(period) && shown.rows.length) note = 'Each day is added when it ends.';
   else if (shown.walking) note = shown.walking === 1 ? '1 person is walking now.' : `${number.format(shown.walking)} people are walking now.`;
   set('board-note', note);
 
   $('own-group').hidden = !own;
-  if (own) set('invite', own.invite);
+  $('invite-friends').hidden = shown.groups.length > 0;
+  if (own) {
+    set('invite', own.invite);
+    set('own-name', own.name);
+  }
   $('global').checked = me.isGlobal;
   if (document.activeElement !== $('rename-to')) $('rename-to').value = me.nickname;
 }
@@ -121,13 +143,13 @@ function render() {
 async function act(form, path, body, after = () => {}) {
   const buttons = form.querySelectorAll('button');
   for (const button of buttons) button.disabled = true;
-  set('board-problem', '');
+  say('');
   try {
     after(await ask(path, body));
     await refresh();
     return true;
   } catch (error) {
-    set('board-problem', error.message);
+    say(error.message);
     return false;
   } finally {
     for (const button of buttons) button.disabled = false;
@@ -142,7 +164,6 @@ const onSubmit = (id, run) =>
 const focusBoard = () => (shown?.me ? document.querySelector('[name=period]:checked') : $('nickname')).focus();
 const open = (answer) => {
   group = answer.group;
-  $('manage').open = false;
 };
 
 onSubmit('join', async (form) => {
@@ -153,7 +174,9 @@ onSubmit('make', async (form) => {
   if (await act(form, '/create-group', { name: $('group-name').value }, open)) form.reset();
 });
 onSubmit('enter', async (form) => {
-  if (await act(form, '/join-group', { invite: $('code-given').value }, open)) form.reset();
+  if (!(await act(form, '/join-group', { invite: $('code-given').value }, open))) return;
+  form.reset();
+  $('board').hidePopover();
 });
 $('global').addEventListener('change', async () => {
   if (!(await act($('global-field'), '/global', { isOn: $('global').checked }))) $('global').checked = shown.me.isGlobal;
@@ -200,14 +223,19 @@ confirmFirst('leave', 'Leave this group? Click again', async (form) => {
 confirmFirst('delete', 'Delete all your steps here for good? Click again', async (form) => {
   const isDone = await act(form, '/delete', {}, () => {
     group = '';
-    $('manage').open = false;
+    $('board').hidePopover();
   });
   if (isDone) focusBoard();
 });
 
-$('board').addEventListener('toggle', () => {
-  if (isOpen()) refresh();
-});
+/** `grow` is told how many steps the hills should stand for. */
+export function startBoard(grow) {
+  onGrow = grow;
+  onView((view) => {
+    if (view === 'leaderboard') refresh();
+    else $('groups').hidden = true;
+  });
+}
 setInterval(() => {
   if (isOpen() && !document.hidden) refresh();
 }, REFRESH_MS);

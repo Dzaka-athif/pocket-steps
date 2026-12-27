@@ -39,16 +39,20 @@ export function parseMessage(line) {
 
 function parseHistory(m) {
   const days = Object.entries(m.days ?? {});
+  const hours = Object.entries(m.hours ?? {}); // steps in each hour of a day
   const workouts = m.workouts ?? null; // the phone leaves them out when it can't read them
   if (!isCount(m.seq) || days.length > MAX_DAYS || !days.every(([day, steps]) => isDay(day) && isCount(steps))) return null;
+  if (hours.length > MAX_DAYS || !hours.every(([day, counts]) => isDay(day) && isDayOfHours(counts))) return null;
   if (workouts !== null && !(Array.isArray(workouts) && workouts.length <= MAX_WORKOUTS && workouts.every(isWorkout))) return null;
   return {
     type: 'history',
     seq: m.seq,
     days: Object.fromEntries(days.map(([day, steps]) => [day, Math.round(steps)])),
+    hours: Object.fromEntries(hours.map(([day, counts]) => [day, counts.map(Math.round)])),
     workouts: workouts && workouts.map(({ kind, start, seconds }) => ({ kind, start, seconds })),
   };
 }
+const isDayOfHours = (counts) => Array.isArray(counts) && counts.length === 24 && counts.every(isCount);
 const isWorkout = (w) => typeof w?.kind === 'string' && w.kind.length <= 40 && isCount(w.start) && isCount(w.seconds);
 
 export function startWalk(m, now) {

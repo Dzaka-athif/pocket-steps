@@ -10,6 +10,7 @@ enum Theme {
     static let ember = Color(255, 106, 66)
     static let edge = Color(42, 51, 87)
     static let panel = Color(12, 17, 38)
+    static let thumb = Color(59, 75, 143)
 }
 
 extension Color {

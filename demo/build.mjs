@@ -27,7 +27,7 @@ swap('</dl>\n  <div class="actions"', `</dl>
     <button type="button" data-steps="11995">12,000</button>
   </div>
   <div class="actions"`);
-swap('Encrypted, and only from the iPhone you paired.', 'These steps are made up. The real page runs on your Mac and gets them from your iPhone.');
+swap('Encrypted, and only from the iPhone you paired. Your history stays on your iPhone and this Mac.', 'These steps are made up. The real page runs on your Mac and gets them from your iPhone.');
 swap('<link rel="stylesheet" href="/page.css">', '<link rel="stylesheet" href="/page.css">\n<link rel="stylesheet" href="/demo.css">');
 swap('<script type="module" src="/page.js">', '<script type="module" src="/demo.js"></script>\n<script type="module" src="/page.js">');
 await writeFile(at('dist/index.html'), html);

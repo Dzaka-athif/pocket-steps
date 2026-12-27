@@ -238,7 +238,7 @@ export function createLandscape(canvas, { space, number, footer, onArrive }) {
   let scale = 1; // pixels per ground unit, at distance 1
   let fadeFrom = 0;
   let fadeTo = 0;
-  let feet = 0; // where the number stands
+  let feet = 0; // where the number or the chart stands
   let drop = 0; // room between the number and the valley, which the peaks grow into
   let ceiling = 0; // hills and waves may cover the number's feet, and no more
   let wide = 6;
@@ -264,6 +264,8 @@ export function createLandscape(canvas, { space, number, footer, onArrive }) {
   let last = null;
   let frame = null;
   let pointer = null;
+  let isMoved = false; // the page has switched views
+  let before = null; // where the ground was
   let finger = null; // { x, y, z, touchedAt, moved } while holding the ground
 
   const amplitude = () => (0.9 + (1.55 + 0.31 * (wide - 1.8)) * grown) * rise * (2 - rise);
@@ -551,6 +553,13 @@ export function createLandscape(canvas, { space, number, footer, onArrive }) {
     canvas.height = Math.round(height * ratio);
     feet = space.getBoundingClientRect().top;
     const size = number.offsetParent === null ? 0 : parseFloat(view.getComputedStyle(number).fontSize);
+    // Another view needs the ground somewhere else, so it comes up again from flat.
+    if (before !== null && before !== `${size > 0} ${Math.round(feet)}` && isMoved) {
+      rise = reduced.matches ? 1 : 0;
+      isMoved = false;
+      if (!reduced.matches) canvas.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 700, easing: 'ease-out' });
+    }
+    before = `${size > 0} ${Math.round(feet)}`;
     ceiling = feet - size * 0.04; // any higher and 5,006 loses its comma's tail and reads 5.006
     drop = clamp((height - feet) * 0.14, 8, 78);
     fadeTo = footer.getBoundingClientRect().top + 8;
@@ -617,6 +626,11 @@ export function createLandscape(canvas, { space, number, footer, onArrive }) {
     setStill(next) {
       isStill = next;
       change();
+    },
+    /** The page shows something else, so the ground may be somewhere else. */
+    move() {
+      isMoved = true;
+      resize();
     },
     /** Lets go of the graphics memory, for when its window closes. */
     close() {

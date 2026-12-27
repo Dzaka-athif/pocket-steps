@@ -1,9 +1,10 @@
-import '/board.js';
-import '/history.js';
+import { startBoard } from '/board.js';
 import { createDigits } from '/digits.js';
 import { canFloat, openFloat } from '/float.js';
+import { startHistory } from '/history.js';
 import { createLandscape } from '/landscape.js';
 import { qrPath, qrRows } from '/qr.js';
+import { onView, viewNow } from '/views.js';
 
 const $ = (id) => document.getElementById(id);
 const LATE_MS = 6000; // the phone sends something every 2 seconds
@@ -31,6 +32,20 @@ const land = Object.fromEntries(
     },
   ]),
 );
+// In History and the leaderboard, the hills on the page stand for the steps shown there.
+let walkSteps = 0;
+let viewSteps = 0;
+const setHills = () => main.setSteps(viewNow() === 'walk' ? walkSteps : viewSteps);
+land.setSteps = (steps) => {
+  walkSteps = steps;
+  setHills();
+  small?.land.setSteps(steps);
+};
+const showIn = (view) => (steps) => {
+  if (viewNow() !== view) return;
+  viewSteps = steps;
+  setHills();
+};
 /** The wave reaching the horizon lights up the sky for a moment. */
 function flash() {
   $('sky').animate([{ opacity: 0 }, { opacity: 1, offset: 0.18 }, { opacity: 0 }], { duration: 1600, easing: 'ease-out', pseudoElement: '::after' });
@@ -75,6 +90,7 @@ function announce(title, status, isBroken = false) {
 
 function showProblem(title, help, age = '') {
   $('problem').hidden = !title;
+  if (title && serverUp && viewNow() !== 'walk') $('problem').hidden = true; // the menu says it there
   $('main').classList.toggle('stale', Boolean(title));
   $('stats').classList.toggle('stale', Boolean(title));
   if (!title) return;
@@ -149,6 +165,9 @@ function renderWalk(walk, now) {
   else if (isStalled) status = `Connected, but no new steps for ${clock(sinceSteps)}`;
   set('state', isLost ? '' : status);
   $('state').classList.toggle('live', isMoving);
+  $('walk-now').hidden = walk.ended || viewNow() === 'walk';
+  $('walk-now').classList.toggle('live', isMoving);
+  set('walk-now', isLost ? 'No signal' : steps);
 
   if (isLost && serverUp) {
     showProblem(
@@ -200,15 +219,29 @@ function render() {
   const isPairing = serverUp && Boolean(state?.pairingLink) && (!state.paired || isReplacing);
   const showsWalk = Boolean(walk) && !isPairing;
 
-  $('walk').hidden = !showsWalk;
-  $('stats').hidden = !showsWalk;
+  // Pairing needs the whole page.
+  const canSwitch = Boolean(state?.hasHistory || state?.hasLeaderboard) && !isPairing;
+  if (state && !canSwitch && viewNow() !== 'walk') location.hash = 'walk';
+  const view = canSwitch ? viewNow() : 'walk';
+  document.body.dataset.view = view;
+  $('views').hidden = !canSwitch;
+  for (const link of $('views').children) {
+    if (link.hash === `#${view}`) link.setAttribute('aria-current', 'page');
+    else link.removeAttribute('aria-current');
+  }
+  $('history-view').hidden = $('history-stats').hidden = view !== 'history';
+  $('board-view').hidden = view !== 'leaderboard';
+  if (!showsWalk) $('walk-now').hidden = true;
+
+  $('walk').hidden = !showsWalk || view !== 'walk';
+  $('stats').hidden = !showsWalk || view !== 'walk';
   $('check').hidden = !walk;
   $('pair').hidden = !serverUp;
   $('options').hidden = !state?.paired || isPairing;
-  $('leaderboard').hidden = !state?.hasLeaderboard || !serverUp || isPairing;
-  $('past').hidden = !state?.hasHistory || !serverUp || isPairing;
+  $('leaderboard').hidden = !state?.hasLeaderboard;
+  $('past').hidden = !state?.hasHistory;
   $('float').hidden = !canFloat || (!small && $('options').hidden);
-  $('waiting').hidden = showsWalk || !state || !serverUp;
+  $('waiting').hidden = showsWalk || !state || !serverUp || view !== 'walk';
 
   showProblem(serverUp || !state ? null : 'Stopped on this Mac', 'Double-click “Start Pocket Steps” on this Mac to reconnect.');
   if (!showsWalk) land.setBroken(!serverUp && Boolean(state));
@@ -221,6 +254,14 @@ function render() {
   }
 }
 
+onView(() => {
+  $('board').hidePopover();
+  $('panel').hidePopover();
+  render();
+  main.move();
+});
+startHistory(showIn('history'));
+startBoard(showIn('leaderboard'));
 const events = new EventSource('/events');
 events.onopen = () => {
   serverUp = true;

@@ -1,4 +1,4 @@
-// The past year: steps for each day and workouts, sent by the iPhone, plus the walks
+// The past year: steps for each day and hour, and workouts, sent by the iPhone, plus the walks
 // recorded here. It stays on this Mac. Only the leaderboard's days go online, and only
 // after joining it (leaderboard.mjs).
 
@@ -21,7 +21,7 @@ export async function openHistory({ dir = defaultDataDir, logDir }) {
   const file = path.join(dir, 'history.json');
   await mkdir(dir, { recursive: true });
   await chmod(dir, 0o700);
-  let saved = await load(file); // { days: { '2026-12-27': 8123 }, workouts: [{ kind, start, seconds }] }
+  let saved = await load(file); // { days: { '2026-12-27': 8123 }, hours: { '2026-12-27': [24 counts] }, workouts: [{ kind, start, seconds }] }
   let saving = Promise.resolve();
   const walks = new Map(); // summaries of the walk logs, by file name
 
@@ -49,13 +49,18 @@ export async function openHistory({ dir = defaultDataDir, logDir }) {
 
   return {
     /** Adds what the phone sent. `workouts` is null when it couldn't read them. */
-    keep({ days, workouts }) {
+    keep({ days, hours = {}, workouts }) {
       const first = dateOf(yearAgo());
       const all = { ...saved.days };
+      const byHour = { ...saved.hours };
       // While the phone is locked it only knows its own steps, so never go down.
-      for (const [day, steps] of Object.entries(days)) all[day] = Math.max(all[day] ?? 0, steps);
+      for (const [day, steps] of Object.entries(days)) {
+        if (hours[day] && (steps >= (all[day] ?? 0) || !byHour[day])) byHour[day] = hours[day];
+        all[day] = Math.max(all[day] ?? 0, steps);
+      }
       saved = {
-        days: Object.fromEntries(Object.entries(all).filter(([day]) => day >= first)),
+        days: since(first, all),
+        hours: since(first, byHour),
         workouts: workouts ?? saved.workouts,
       };
       return save();
@@ -65,29 +70,48 @@ export async function openHistory({ dir = defaultDataDir, logDir }) {
     recentDays() {
       const now = new Date();
       const first = dateOf(new Date(now.getFullYear(), now.getMonth() - 1, 1));
-      return Object.fromEntries(Object.entries(saved.days).filter(([day]) => day >= first));
+      return since(first, saved.days);
     },
 
     /** Everything to show. `current` is the walk on the page, which may still be going. */
     async read(current) {
       const days = { ...saved.days };
-      if (current?.day && current.today !== null) days[current.day] = Math.max(days[current.day] ?? 0, current.today);
+      const hours = { ...saved.hours };
+      if (current?.day && current.today !== null) {
+        const { day } = current;
+        days[day] = Math.max(days[day] ?? 0, current.today);
+        // Steps since the phone last sent its hours belong to the hour they arrived in.
+        const counts = [...(hours[day] ?? Array(24).fill(0))];
+        const missing = days[day] - counts.reduce((total, n) => total + n, 0);
+        if (current.lastStepAt && missing > 0) counts[new Date(current.lastStepAt).getHours()] += missing;
+        hours[day] = counts;
+      }
       const recorded = (await readWalks())
         .filter((walk) => walk.steps > 0 && walk.start >= yearAgo() && !(walk.id === current?.id && !current.ended))
-        .map(({ start, seconds, steps }) => ({ kind: 'Pocket Steps walk', start, seconds, steps }));
-      const workouts = [...saved.workouts, ...recorded].sort((a, b) => b.start - a.start);
-      return { days, workouts };
+        .map(({ start, seconds, steps }) => ({ kind: 'Walk', start, seconds, steps }));
+      // A watch or another app may have recorded the same walk. Ours knows the steps.
+      const others = saved.workouts.filter((w) => w.kind !== 'Walk' || !recorded.some((walk) => isSame(walk, w)));
+      const workouts = [...others, ...recorded].sort((a, b) => b.start - a.start);
+      return { days, hours, workouts };
     },
 
     /** Another iPhone, or none any more. */
     forget() {
-      saved = { days: {}, workouts: [] };
+      saved = nothing();
       return save();
     },
 
     stop: () => saving.catch(() => {}),
   };
 }
+
+const since = (first, days) => Object.fromEntries(Object.entries(days).filter(([day]) => day >= first));
+const nothing = () => ({ days: {}, hours: {}, workouts: [] });
+/** Two recordings of one walk: they share at least half of the shorter one. */
+const isSame = (a, b) => {
+  const shared = Math.min(a.start + a.seconds * 1000, b.start + b.seconds * 1000) - Math.max(a.start, b.start);
+  return shared > 0 && shared >= Math.min(a.seconds, b.seconds) * 500;
+};
 
 /** A log has a line for each message: when it came, the steps, and how old that count was. */
 function summary(text) {
@@ -102,10 +126,10 @@ function summary(text) {
 
 async function load(file) {
   try {
-    const { days, workouts } = JSON.parse(await readFile(file, 'utf8'));
-    return { days: days ?? {}, workouts: Array.isArray(workouts) ? workouts : [] };
+    const { days, hours, workouts } = JSON.parse(await readFile(file, 'utf8'));
+    return { days: days ?? {}, hours: hours ?? {}, workouts: Array.isArray(workouts) ? workouts : [] };
   } catch (error) {
-    if (error.code === 'ENOENT' || error instanceof SyntaxError || error instanceof TypeError) return { days: {}, workouts: [] };
+    if (error.code === 'ENOENT' || error instanceof SyntaxError || error instanceof TypeError) return nothing();
     throw error;
   }
 }

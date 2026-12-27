@@ -7,30 +7,15 @@ struct ContentView: View {
     @State private var isAsking = false
     @State private var isUnreadable = false
     @State private var isForgetting = false
+    @State private var showsHistory = false
 
     var body: some View {
-        WalkScreen(
-            steps: tracker.steps,
-            today: tracker.today,
-            startedAt: tracker.startedAt,
-            endedAt: tracker.endedAt,
-            isWalking: tracker.isWalking,
-            pace: tracker.pace,
-            mac: tracker.macStatus,
-            walkProblem: tracker.walkProblem,
-            pairingProblem: tracker.pairingProblem,
-            toggleWalk: {
-                if tracker.isWalking {
-                    tracker.endWalk()
-                } else {
-                    Task { await tracker.startWalk() }
-                }
-            },
-            forgetMac: { isForgetting = true },
-            addHistory: tracker.canAddHistory ? { Task { await tracker.addHistory() } } : nil
-        )
+        ZStack {
+            if showsHistory { history.transition(.opacity) } else { walk.transition(.opacity) }
+        }
+        .background(Theme.night)
         .task { tracker.connect() }
-        .onChange(of: phase) { if phase == .active { tracker.sendHistory() } }
+        .onChange(of: phase, initial: true) { if phase == .active { tracker.readHistory() } }
         .onOpenURL { link in
             pairing = PairingCode(link: link)
             isAsking = pairing != nil
@@ -53,5 +38,37 @@ struct ContentView: View {
         } message: {
             Text("Scan the code on the Pocket Steps page on your Mac. If it's the right one, update this app.")
         }
+    }
+
+    private var history: some View {
+        HistoryScreen(
+            history: tracker.today.flatMap { today in tracker.history?.adding(today: today) } ?? tracker.history,
+            liveSteps: tracker.isWalking ? tracker.steps : nil,
+            allowHealth: tracker.canAskHealth ? { Task { await tracker.allowHealth() } } : nil,
+            close: { withAnimation(.easeOut(duration: 0.3)) { showsHistory = false } }
+        )
+    }
+
+    private var walk: some View {
+        WalkScreen(
+            steps: tracker.steps,
+            today: tracker.today,
+            startedAt: tracker.startedAt,
+            endedAt: tracker.endedAt,
+            isWalking: tracker.isWalking,
+            pace: tracker.pace,
+            mac: tracker.macStatus,
+            walkProblem: tracker.walkProblem,
+            pairingProblem: tracker.pairingProblem,
+            toggleWalk: {
+                if tracker.isWalking {
+                    tracker.endWalk()
+                } else {
+                    Task { await tracker.startWalk() }
+                }
+            },
+            forgetMac: { isForgetting = true },
+            showHistory: { withAnimation(.easeOut(duration: 0.3)) { showsHistory = true } }
+        )
     }
 }
