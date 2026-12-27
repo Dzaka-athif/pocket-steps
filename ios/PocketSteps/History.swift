@@ -66,8 +66,10 @@ struct History: Sendable {
         found.workouts = (try? await workouts(in: health, from: first, until: now)) ?? before?.workouts
         found.days = sensed.merging(known) { max($0, $1) }
         // Asking the sensor is 24 questions a day, so a few steps' difference isn't worth it.
-        for (day, steps) in sensed where Double(steps) > Double(known[day] ?? 0) * 1.02 {
-            found.hours[day] = await sensedHours(of: day, by: pedometer, until: now)
+        for (day, steps) in sensed where Double(steps) > Double(found.hours[day]?.reduce(0, +) ?? 0) * 1.02 {
+            guard let counted = await sensedHours(of: day, by: pedometer, until: now) else { continue }
+            // A watch may have counted hours the phone was left at home.
+            found.hours[day] = found.hours[day].map { zip($0, counted).map(max) } ?? counted
         }
         found.walks = WalkStore.load()
         let today = name(of: now)

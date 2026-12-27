@@ -76,10 +76,14 @@ function restore() {
 /** Shows an earlier period again, with the keyboard on the bar you had opened. */
 function comeOut(change) {
   const opened = period?.span.first;
+  const hadFocus = document.activeElement?.closest('#bars, #back');
   picked = null;
   change();
   const index = period?.bars.findIndex((bar) => bar.value !== null && bar.first <= opened && opened <= bar.last) ?? -1;
-  if (index < 0) return;
+  if (index < 0) {
+    if (hadFocus) focusQuietly($('bars').querySelector('[tabindex="0"]'));
+    return;
+  }
   for (const [i, it] of [...$('bars').children].entries()) it.tabIndex = i === index ? 0 : -1;
   focusQuietly($('bars').children[index]);
 }
@@ -88,8 +92,13 @@ function focusQuietly(element) {
   element?.focus({ preventScroll: true });
   isQuiet = false;
 }
+let isLeaving = false; // until the browser has gone back, or a second Back would leave History
 function goBack() {
-  if (isPushed) return window.history.back();
+  if (isLeaving) return;
+  if (isPushed) {
+    isLeaving = true;
+    return window.history.back();
+  }
   const { range: to, day: when } = trail.at(-1);
   trail = trail.slice(0, -1);
   comeOut(() => go({ range: to, day: when ?? dateOf(Date.now()) }));
@@ -245,6 +254,7 @@ document.addEventListener('visibilitychange', () => {
 
 for (const choice of document.querySelectorAll('[name=metric]')) choice.addEventListener('change', () => go({ metric: choice.value }));
 addEventListener('popstate', () => {
+  isLeaving = false;
   if (location.hash !== '#history' || viewNow() !== 'history') return;
   // Only the period comes back. Steps or Workouts stays as you left it.
   const chosen = metric;
@@ -256,15 +266,17 @@ addEventListener('popstate', () => {
 });
 $('back').addEventListener('click', goBack);
 // Choosing what's already chosen goes to now.
-$('past').addEventListener('click', () => {
-  if (viewNow() === 'history' && history) goToday();
+$('past').addEventListener('click', (event) => {
+  if (viewNow() !== 'history' || !history || event.metaKey || event.ctrlKey || event.shiftKey) return;
+  event.preventDefault();
+  goToday();
 });
 document.addEventListener('keydown', (event) => {
   if (event.key === 'Escape' && viewNow() === 'history' && trail.length && !document.querySelector(':popover-open')) goBack();
 });
 for (const choice of document.querySelectorAll('[name=range]')) {
   choice.addEventListener('click', () => {
-    if (choice.value === range && day !== null) goToday();
+    if (choice.value === range && (day !== null || trail.length)) goToday();
   });
   choice.addEventListener('change', () => {
     // From July, "Week" should open a week in July.

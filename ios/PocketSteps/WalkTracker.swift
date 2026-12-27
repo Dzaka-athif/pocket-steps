@@ -263,7 +263,9 @@ final class WalkTracker: NSObject {
             guard let count = data?.numberOfSteps.intValue else { return }
             Task { @MainActor in
                 guard let self, self.walkID == walk else { return }
-                let others = count - before + (self.extra.day == day ? self.extra.steps : 0)
+                var others = count - before + (self.extra.day == day ? self.extra.steps : 0)
+                // Health can run behind, but today never goes down.
+                if self.todayName == day { others = max(others, (self.today ?? 0) - self.steps) }
                 self.otherStepsToday = others
                 self.todayName = day
                 self.today = max(0, others + self.steps)
