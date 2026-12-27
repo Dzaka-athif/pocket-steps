@@ -2,9 +2,9 @@
 --
 -- What each person can see:
 --   their own walks, in full;
---   for everyone on a board: nickname, steps today, yesterday, over the last 7 and
---   30 finished days and in total, and, while they're walking, the steps of that
---   walk. Never past walks, or when they were.
+--   for everyone on a board: nickname, steps today, yesterday, this week, this month
+--   and in total, and, while they're walking, the steps of that walk. Never past
+--   walks, or when they were.
 -- Everyone is on the global board unless they turn it off, so the app has to say
 -- so when they pick a nickname.
 -- Nobody writes to these tables directly. Every change goes through a function
@@ -173,7 +173,9 @@ declare
 begin
   -- One at a time for each person, so two walks can't slip past the checks together.
   select p.time_zone into zone from public.people p where p.id = person for update;
-  if save_walk.started_at > now() + interval '2 minutes' or save_walk.started_at < now() - interval '7 days'
+  if save_walk.started_at > now() + interval '2 minutes'
+     -- A walk can arrive a day late, so last week's result settles when Monday ends.
+     or until < now() - interval '1 day'
      or until < save_walk.started_at - interval '2 minutes' or until - save_walk.started_at > interval '12 hours' then
     raise exception 'Those times don''t look right' using errcode = 'P0001';
   end if;
@@ -208,22 +210,42 @@ begin
   end if;
 end $$;
 
-/* What each board counts, as the first and last day, in days ago. Only today moves
-   while people walk. The rest are finished days, each by the walker's own midnight,
-   so everyone always has the same number of them wherever they live. */
-create function public.days_ago(period text) returns integer[]
+/* The days a board counts for one person. `here` is the date where they live, and
+   `viewer` is the date where the person looking lives.
+
+   Weeks run Monday to Sunday and months from the 1st to the last day. They don't line
+   up and don't need to: each day counts once in its week and once in its month. Only
+   finished days count, so the board follows the viewer's last finished day. On a Monday
+   that's Sunday, which shows all of last week instead of an empty board, and on the
+   1st it shows all of last month. */
+create function public.days_counted(period text, here date, viewer date) returns table (first_day date, last_day date)
 language sql immutable set search_path = '' as $$
-  select case days_ago.period
-    when 'today' then array[0, 0]
-    when 'yesterday' then array[1, 1]
-    when 'week' then array[7, 1]
-    when 'month' then array[30, 1]
-  end
+  select here, here where period = 'today'
+  union all
+  select here - 1, here - 1 where period = 'yesterday'
+  union all
+  select date_trunc(period, viewer - 1)::date,
+    least((date_trunc(period, viewer - 1) + ('1 ' || period)::interval)::date - 1, here - 1)
+  where period in ('week', 'month')
+$$;
+
+/* The date where the person asking lives. */
+create function public.my_today() returns date
+language sql stable security definer set search_path = '' as $$
+  select (now() at time zone p.time_zone)::date from public.people p where p.id = auth.uid()
+$$;
+
+/* The whole week or month a board is showing, for its title. */
+create function public.board_dates(period text) returns table (first_day date, last_day date)
+language sql stable security definer set search_path = '' as $$
+  -- Someone far enough ahead has finished every day in it.
+  select c.first_day, c.last_day
+  from public.days_counted(period, case when period in ('week', 'month') then 'infinity'::date else public.my_today() end, public.my_today()) c
 $$;
 
 /* One row for each person. `live` is the steps of the walk they're on now, or null
    when they aren't walking. Both boards use this. */
-create function public.board(person_ids uuid[])
+create function public.board(person_ids uuid[], viewer date)
 returns table (person_id uuid, nickname text, live integer, today bigint, yesterday bigint, week bigint, month bigint, total bigint)
 language sql stable security definer set search_path = '' as $$
   select p.id, p.nickname,
@@ -233,14 +255,16 @@ language sql stable security definer set search_path = '' as $$
        and w.started_at > now() - interval '12 hours'),
     coalesce(sum(d.steps) filter (where d.day = here.today), 0)::bigint,
     coalesce(sum(d.steps) filter (where d.day = here.today - 1), 0)::bigint,
-    coalesce(sum(d.steps) filter (where d.day between here.today - 7 and here.today - 1), 0)::bigint,
-    coalesce(sum(d.steps) filter (where d.day between here.today - 30 and here.today - 1), 0)::bigint,
+    coalesce(sum(d.steps) filter (where d.day between w.first_day and w.last_day), 0)::bigint,
+    coalesce(sum(d.steps) filter (where d.day between m.first_day and m.last_day), 0)::bigint,
     coalesce(sum(d.steps), 0)::bigint
   from public.people p
   cross join lateral (select (now() at time zone p.time_zone)::date as today) here
+  cross join lateral public.days_counted('week', here.today, board.viewer) w
+  cross join lateral public.days_counted('month', here.today, board.viewer) m
   left join public.days d on d.person_id = p.id
   where p.id = any (board.person_ids)
-  group by p.id, here.today
+  group by p.id, here.today, w.first_day, w.last_day, m.first_day, m.last_day
 $$;
 
 /* `period` is today, yesterday, week or month, and decides the places. */
@@ -252,14 +276,14 @@ begin
   if not exists (select 1 from public.members m where m.group_id = group_board.group_id and m.person_id = auth.uid()) then
     raise exception 'You''re not in this group' using errcode = 'P0001';
   end if;
-  if public.days_ago(group_board.period) is null then
+  if group_board.period not in ('today', 'yesterday', 'week', 'month') then
     raise exception 'Unknown period' using errcode = 'P0001';
   end if;
   return query
     select rank() over (order by case group_board.period
         when 'today' then b.today when 'yesterday' then b.yesterday when 'week' then b.week else b.month end desc),
       b.nickname, b.live, b.today, b.yesterday, b.week, b.month, b.total, b.person_id = auth.uid()
-    from public.board(array(select m.person_id from public.members m where m.group_id = group_board.group_id)) b
+    from public.board(array(select m.person_id from public.members m where m.group_id = group_board.group_id), public.my_today()) b
     order by 1, b.nickname;
 end $$;
 
@@ -269,19 +293,19 @@ returns table (place bigint, nickname text, live integer, today bigint, yesterda
 language plpgsql stable security definer set search_path = '' as $$
 declare
   person uuid := public.me();
-  span integer[] := public.days_ago(global_board.period);
+  viewer date := public.my_today();
 begin
-  if span is null then
+  if global_board.period not in ('today', 'yesterday', 'week', 'month') then
     raise exception 'Unknown period' using errcode = 'P0001';
   end if;
   return query
     with walked as (
       select d.person_id, sum(d.steps)::bigint as steps
       from public.days d join public.people p on p.id = d.person_id
-      where p.is_global
-        -- Only there to skip old days quickly. Dates differ by a day at most around the world.
-        and d.day >= (now() at time zone 'UTC')::date - span[1] - 1
-        and d.day between (now() at time zone p.time_zone)::date - span[1] and (now() at time zone p.time_zone)::date - span[2]
+      cross join lateral public.days_counted(global_board.period, (now() at time zone p.time_zone)::date, viewer) c
+      where p.is_global and d.day between c.first_day and c.last_day
+        -- Only there to skip old days quickly.
+        and d.day > viewer - 35
       group by d.person_id
     ), placed as (
       select walked.person_id, rank() over (order by walked.steps desc) as place,
@@ -291,7 +315,7 @@ begin
       select placed.* from placed where placed.line <= 100 or placed.person_id = person
     )
     select shown.place, b.nickname, b.live, b.today, b.yesterday, b.week, b.month, b.total, b.person_id = person
-    from shown join public.board(array(select shown.person_id from shown)) b on b.person_id = shown.person_id
+    from shown join public.board(array(select shown.person_id from shown), viewer) b on b.person_id = shown.person_id
     order by shown.place, b.nickname;
 end $$;
 
@@ -325,5 +349,6 @@ revoke execute on all functions in schema public from public, anon, authenticate
 grant execute on function
   public.set_profile(text, text), public.set_global(boolean), public.create_group(text), public.join_group(text), public.leave_group(uuid),
   public.my_groups(), public.save_walk(uuid, integer, timestamptz, timestamptz),
-  public.group_board(uuid, text), public.global_board(text), public.walking_now(), public.delete_me()
+  public.group_board(uuid, text), public.global_board(text), public.board_dates(text),
+  public.walking_now(), public.delete_me()
 to authenticated;
