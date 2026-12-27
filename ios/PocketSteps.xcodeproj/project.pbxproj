@@ -169,6 +169,7 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Config/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "Pocket Steps";
+				INFOPLIST_KEY_NSCameraUsageDescription = "Pocket Steps uses the camera to scan the code on your computer. Nothing is recorded.";
 				INFOPLIST_KEY_NSHealthShareUsageDescription = "Pocket Steps shows your past year of steps and workouts on your computer. If you join the leaderboard, your total steps for each day of this month and last month go there too.";
 				INFOPLIST_KEY_NSHealthUpdateUsageDescription = "Pocket Steps runs your walk as a workout so it keeps counting while your phone is locked.";
 				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "Pocket Steps can send your live step count to a Mac on the same Wi-Fi.";
@@ -198,6 +199,7 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Config/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "Pocket Steps";
+				INFOPLIST_KEY_NSCameraUsageDescription = "Pocket Steps uses the camera to scan the code on your computer. Nothing is recorded.";
 				INFOPLIST_KEY_NSHealthShareUsageDescription = "Pocket Steps shows your past year of steps and workouts on your computer. If you join the leaderboard, your total steps for each day of this month and last month go there too.";
 				INFOPLIST_KEY_NSHealthUpdateUsageDescription = "Pocket Steps runs your walk as a workout so it keeps counting while your phone is locked.";
 				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "Pocket Steps can send your live step count to a Mac on the same Wi-Fi.";

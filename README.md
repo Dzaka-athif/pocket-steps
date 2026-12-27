@@ -25,18 +25,17 @@ With a free account the app stops opening after 7 days. Press Run in Xcode again
 ## Use the website
 
 1. Open https://pocket-steps.vercel.app on the computer. It shows a code.
-2. Point the iPhone's Camera at it, tap **Pocket Steps**, then **Connect**. You only do this once.
+2. In the iPhone app, tap **Scan the code** and point it at the screen. You only do this once. (The iPhone's own Camera works too: tap **Pocket Steps**, then **Connect**.)
 3. Tap **Start walk** in the app, lock the phone and put it in your pocket. Always start the walk before locking: iOS pauses the app on lock unless a walk is running.
 
-They don't need to be on the same Wi-Fi. The iPhone works with one browser at a time, so scan the code again to move to another computer. To disconnect, open **Options** on the page and choose **Disconnect this iPhone**, or tap the words at the top of the iPhone app and choose **Disconnect the web page**. Both delete the history that the browser kept. If the page is closed, that happens when it's next open while the app is running.
+They don't need to be on the same Wi-Fi. The iPhone works with one browser at a time, so to move to another computer, tap the scan button at the top of the app and scan the code there. To disconnect, open **Options** on the page and choose **Disconnect this iPhone**, or tap the words at the top of the iPhone app and choose **Disconnect the web page**. Both delete the history that the browser kept. If the page is closed, that happens when it's next open while the app is running.
 
 The iPhone can be connected to the website and to a Mac at the same time. The rest of this page up to **Your past year** is about the Mac.
 
 ## Pair your iPhone with your Mac (once)
 
 1. On the Mac, double-click `Start Pocket Steps.command`. The page shows a code.
-2. Point the iPhone's Camera at it and tap **Pocket Steps**.
-3. In the app, tap **Connect**.
+2. In the iPhone app, tap the scan button and point it at the screen.
 
 After that they find each other by themselves. Each Mac works with one iPhone. To switch to another one, open **Options** on the page and choose **Pair an iPhone**. To disconnect, tap **Connected to** your Mac at the top of the iPhone app and choose **Forget this Mac**. You can't do that during a walk. Your Mac then shows a new code.
 

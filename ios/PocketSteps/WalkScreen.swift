@@ -24,7 +24,7 @@ struct WalkScreen: View {
     let toggleWalk: () -> Void
     /// Missing when there's nothing to disconnect.
     let forgetPage, forgetMac: (() -> Void)?
-    let showHistory: () -> Void
+    let scan, showHistory: () -> Void
 
     @State private var rings = 0
     @State private var flashes = 0
@@ -64,7 +64,7 @@ struct WalkScreen: View {
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityAddTraits(.isHeader)
                     Text(needsPairing
-                        ? "Open \(WebLink.site) there, then point this iPhone's Camera at the code it shows."
+                        ? "Open \(WebLink.site) there, then scan the code it shows."
                         : "If you lock it first, iOS pauses the app.")
                         .font(.title3)
                         .foregroundStyle(Theme.quiet)
@@ -113,7 +113,13 @@ struct WalkScreen: View {
             }
             .allowsHitTesting(false)
 
-            walkButton.padding(.top, 20)
+            VStack(spacing: 12) {
+                if needsPairing {
+                    bigButton("Scan the code", icon: "qrcode.viewfinder", isOutlined: false, action: scan)
+                }
+                bigButton(isWalking ? "End walk" : "Start walk", isOutlined: isWalking || needsPairing, action: toggleWalk)
+            }
+            .padding(.top, 20)
         }
         .padding(.horizontal, 20)
         .padding(.vertical, 12)
@@ -180,6 +186,18 @@ struct WalkScreen: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 0)
+            // The big button does it until a computer is connected.
+            if !needsPairing {
+                Button(action: scan) {
+                    Image(systemName: "qrcode.viewfinder")
+                        .font(.title3)
+                        .foregroundStyle(Theme.blue)
+                        .frame(minWidth: 44, minHeight: 44)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Scan the code on a computer")
+            }
             Button(action: showHistory) {
                 Text("History")
                     .foregroundStyle(Theme.blue)
@@ -222,9 +240,12 @@ struct WalkScreen: View {
         .accessibilityElement(children: .combine)
     }
 
-    private var walkButton: some View {
-        Button(action: toggleWalk) {
-            Text(isWalking ? "End walk" : "Start walk")
+    private func bigButton(_ name: String, icon: String? = nil, isOutlined: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 10) {
+                if let icon { Image(systemName: icon).accessibilityHidden(true) }
+                Text(name)
+            }
                 .font(.title3.weight(.semibold))
                 .foregroundStyle(isOutlined ? Theme.ink : Theme.night)
                 .frame(maxWidth: .infinity, minHeight: 60)
@@ -235,9 +256,8 @@ struct WalkScreen: View {
         .buttonStyle(.plain)
     }
 
-    /// Connecting a computer comes first, so the button steps back.
+    /// Connecting a computer comes first, so Start walk steps back.
     private var needsPairing: Bool { viewer == .none && startedAt == nil }
-    private var isOutlined: Bool { isWalking || needsPairing }
     private var isConnected: Bool {
         if case .connected = viewer { true } else { false }
     }

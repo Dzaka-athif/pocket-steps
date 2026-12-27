@@ -8,7 +8,7 @@ const post = (path, body) => fetch(path, { method: 'POST', ...(body && { body: J
 export const words = {
   lost: 'Stopped on this Mac',
   lostHelp: 'Double-click “Start Pocket Steps” on this Mac to reconnect.',
-  scanHelp: 'It needs the Pocket Steps app, and the same Wi‑Fi as this Mac. Point its Camera at the code, then tap Pocket Steps.',
+  scanHelp: 'Open the Pocket Steps app, tap the scan button and point it here. Both need the same Wi‑Fi.',
   openHelp: 'It connects by itself when it’s on the same Wi‑Fi as this Mac.',
   privacy: 'Encrypted, and only from the iPhone you paired. Your history stays on your iPhone and this Mac.',
   getIt: 'https://github.com/Dzaka-athif/pocket-steps',

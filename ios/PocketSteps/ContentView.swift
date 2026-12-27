@@ -9,6 +9,7 @@ struct ContentView: View {
     @State private var isForgetting = false
     @State private var isLeavingPage = false
     @State private var showsHistory = false
+    @State private var isScanning = false
 
     var body: some View {
         ZStack {
@@ -18,9 +19,17 @@ struct ContentView: View {
         .task { tracker.connect() }
         .onChange(of: phase, initial: true) { if phase == .active { tracker.opened() } }
         .onOpenURL { link in
+            isScanning = false
             pairing = Pairing(link: link)
             isAsking = pairing != nil
             isUnreadable = pairing == nil
+        }
+        .fullScreenCover(isPresented: $isScanning) {
+            // Opening the camera and pointing it at the code says yes already.
+            ScanScreen(found: { pairing in
+                isScanning = false
+                tracker.pair(pairing)
+            }, close: { isScanning = false })
         }
         // Any website could open a link like this, so always ask.
         .alert(pairing?.question ?? "", isPresented: $isAsking, presenting: pairing) { pairing in
@@ -75,6 +84,7 @@ struct ContentView: View {
             },
             forgetPage: tracker.pageStatus == .unpaired ? nil : { isLeavingPage = true },
             forgetMac: tracker.macStatus == .unpaired ? nil : { isForgetting = true },
+            scan: { isScanning = true },
             showHistory: { withAnimation(.easeOut(duration: 0.3)) { showsHistory = true } }
         )
     }

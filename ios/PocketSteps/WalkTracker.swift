@@ -34,9 +34,9 @@ final class WalkTracker: NSObject {
     @ObservationIgnored private var builder: HKLiveWorkoutBuilder?
     @ObservationIgnored private var link: MacLink!
     @ObservationIgnored private var web: WebLink!
-    @ObservationIgnored private var pairingPage: Task<Void, Never>?
+    private var pairingPage: Task<Void, Never>?
     @ObservationIgnored private var heartbeat: Task<Void, Never>?
-    @ObservationIgnored private var pairing: Task<Void, Never>?
+    private var pairing: Task<Void, Never>?
     @ObservationIgnored private var unconfirmedMac: PairedMac?
     @ObservationIgnored private var walkID = ""
     /// What to add to this walk's steps to get today's.
@@ -111,6 +111,7 @@ final class WalkTracker: NSObject {
 
     /// Where the steps can be seen right now, for the top of the screen.
     var viewer: Viewer {
+        if pairingPage != nil || pairing != nil { return .looking("Connecting…") }
         if pageStatus == .connected { return .connected("Showing on your computer") }
         if case .connected(let name) = macStatus { return .connected("Connected to \(name)") }
         switch pageStatus {
