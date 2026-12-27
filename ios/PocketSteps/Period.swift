@@ -52,7 +52,8 @@ struct Period {
             switch length {
             case .day: (hour ?? 0) % 6 == 0 ? Day.hour(hour ?? 0) : ""
             case .week: first.words(.dateTime.weekday(.abbreviated))
-            case .month: first.dayOfMonth % 7 == 1 ? "\(first.dayOfMonth)" : ""
+            // Not the 29th, or it would touch the next 1.
+            case .month: [1, 8, 15, 22].contains(first.dayOfMonth) ? "\(first.dayOfMonth)" : ""
             // Named where a month starts.
             case .half: first.monthStart() == first || last.monthStart() != first.monthStart() ? last.words(.dateTime.month(.abbreviated)) : ""
             case .year: first.words(.dateTime.month(.narrow))
@@ -77,33 +78,38 @@ struct Period {
 
     static let weeks = 26 // in half a year
 
-    /// The days on screen. Usually a whole week or month, but it can start anywhere.
+    /// The days on screen. The bars slide, so it can start anywhere.
     struct Window: Equatable {
         var length: Length
         var first: Day
         /// Where a day's 24 hours start.
         var hour = 0
+        /// Ends with today, so it isn't cut off where a month ends.
+        var isLatest = false
 
         var last: Day {
             switch length {
             case .day: hour == 0 ? first : first + 1
             case .week: first + 6
-            case .month: first == first.monthStart() ? first.monthEnd : first + (Timeline.shown(.month) - 1)
+            case .month: first == first.monthStart() && !isLatest ? first.monthEnd : first + (Timeline.shown(.month) - 1)
             case .half: first + (7 * weeks - 1)
             case .year: first.monthStart(11).monthEnd
             }
         }
-        /// The calendar's own day, week or month.
-        static func around(_ day: Day, _ length: Length) -> Window { Window(length: length, first: span(length, around: day).first) }
-    }
-
-    static func span(_ length: Length, around day: Day) -> (first: Day, last: Day) {
-        switch length {
-        case .day: (day, day)
-        case .week: (day.monday, day.monday + 6)
-        case .month: (day.monthStart(), day.monthEnd)
-        case .half: (day.monday + -7 * (weeks - 1), day.monday + 6)
-        case .year: (day.monthStart(-11), day.monthEnd)
+        /// The one to show for a day. A week ends with it, and so does a month that isn't
+        /// over, or a new one would be almost empty.
+        static func upTo(_ day: Day, _ length: Length, today: Day) -> Window {
+            let day = min(day, today)
+            return switch length {
+            case .day: Window(length: length, first: day)
+            case .week: Window(length: length, first: day + -6)
+            case .month:
+                day.monthEnd < today
+                    ? Window(length: length, first: day.monthStart())
+                    : Window(length: length, first: today + (1 - Timeline.shown(.month)), isLatest: true)
+            case .half: Window(length: length, first: day.monday + -7 * (weeks - 1))
+            case .year: Window(length: length, first: day.monthStart(-11))
+            }
         }
     }
     // MARK: What they say
@@ -114,7 +120,7 @@ struct Period {
         title = switch window.length {
         case .day: window.hour == 0 ? first.name(today: today) : Day.words(first, hour: window.hour)
         case .week: Day.words(first, last, "dMMMM")
-        case .month: first == first.monthStart() ? first.words(.dateTime.month(.wide).year()) : Day.words(first, last, "dMMMy")
+        case .month: first == first.monthStart() && last == first.monthEnd ? first.words(.dateTime.month(.wide).year()) : Day.words(first, last, "dMMMy")
         case .half: Day.words(first, last, "dMMMy")
         case .year: Day.words(first, last, "MMMy")
         }
@@ -232,9 +238,14 @@ struct Timeline: Equatable {
     }
     init(_ length: Period.Length, oldest: Day, today: Day) {
         self.length = length
-        // At least one whole period, and today's own is whole too.
-        let now = Period.Window.around(today, length).first
-        origin = min(Period.Window.around(oldest, length == .half ? .week : length == .year ? .month : length).first, now)
+        // At least as many as fit on screen.
+        let now = Period.Window.upTo(today, length, today: today).first
+        let start = switch length {
+        case .day: oldest
+        case .week, .half: oldest.monday
+        case .month, .year: oldest.monthStart()
+        }
+        origin = min(start, now)
         count = Timeline(length, from: origin).index(of: .init(length: length, first: now)) + Self.shown(length)
     }
 
@@ -253,7 +264,7 @@ struct Timeline: Equatable {
     /// What's on screen with this bar at the left.
     func window(at index: Int) -> Period.Window {
         let bar = bar(index)
-        return .init(length: length, first: bar.first, hour: bar.hour ?? 0)
+        return .init(length: length, first: bar.first, hour: bar.hour ?? 0, isLatest: length == .month && index == end)
     }
     func index(of window: Period.Window) -> Int {
         let days = window.first.number - origin.number
@@ -269,22 +280,24 @@ struct Timeline: Equatable {
     /// The last bar that can be at the left.
     var end: Int { max(0, count - Self.shown(length)) }
 
-    /// Where a day, week or month starts, nearest to a bar.
+    /// Where a day or month starts, or the end, nearest to a bar.
     func edge(near index: Int) -> Int? {
-        edges(around: index).min { abs($0 - index) < abs($1 - index) }
+        (edges(around: index) + [end]).min { abs($0 - index) < abs($1 - index) }
     }
-    /// The next one after a bar, or the one before.
-    func edge(from index: Int, isOn: Bool) -> Int? {
+    /// Where a flick from a bar goes: the week, or the start of the day or month, after or before.
+    func flick(from index: Int, isOn: Bool) -> Int? {
+        if length == .week { return index + (isOn ? 7 : -7) }
+        // A month that starts just next to it would hardly move.
+        let least = length == .month ? 8 : 1
         let near = edges(around: index)
-        return isOn ? near.filter { $0 > index }.min() : near.filter { $0 < index }.max()
+        return isOn ? near.filter { $0 >= index + least }.min() : near.filter { $0 <= index - least }.max()
     }
     private func edges(around index: Int) -> [Int] {
         let day = bar(min(max(index, 0), count - 1)).first
         let firsts: [Day] = switch length {
         case .day: [day + -1, day, day + 1]
-        case .week: [day.monday + -7, day.monday, day.monday + 7]
         case .month: [day.monthStart(-1), day.monthStart(), day.monthStart(1)]
-        case .half, .year: []
+        case .week, .half, .year: []
         }
         return firsts.map { self.index(of: .init(length: length, first: $0)) }
     }

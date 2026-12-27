@@ -27,7 +27,7 @@ struct HistoryScreen: View {
         self.liveSteps = liveSteps
         self.allowHealth = allowHealth
         self.close = close
-        _window = State(initialValue: .around(Day(of: Date()), .month))
+        _window = State(initialValue: .upTo(Day(of: Date()), .month, today: Day(of: Date())))
     }
 
     var body: some View {
@@ -39,13 +39,13 @@ struct HistoryScreen: View {
                 Choices(length: Binding { window.length } set: { next in
                     trail = []
                     // Choosing what's already chosen goes to now.
-                    show(.around(next == window.length ? today : min(window.last, today), next))
+                    show(.upTo(next == window.length ? today : window.last, next, today: today))
                 })
                 .padding(.top, 8)
                 Reading(past: past, metric: metric, timeline: Timeline(window.length, oldest: past.oldest, today: today), today: today, start: window, back: trail.isEmpty ? nil : goBack) {
                     window = $0
                 } open: { bar in
-                    if let into = bar.into { open(.around(min(bar.last, today), into)) }
+                    if let into = bar.into { open(.upTo(bar.last, into, today: today)) }
                 }
                 // More of the past may arrive while it's open, and then the bars count from another day.
                 .id("\(turn) \(past.oldest.number)")
@@ -168,7 +168,7 @@ struct HistoryScreen: View {
         HStack(alignment: .top, spacing: 28) {
             ForEach(period.stats, id: \.name) { stat in
                 if let day = stat.day {
-                    Button { open(.around(day, .day)) } label: { figure(stat).contentShape(Rectangle()) }
+                    Button { open(.upTo(day, .day, today: today)) } label: { figure(stat).contentShape(Rectangle()) }
                         .buttonStyle(.plain)
                         .accessibilityHint("Opens that day.")
                 } else {
@@ -614,7 +614,7 @@ private struct Rest: ScrollTargetBehavior {
         let from = Int((context.originalTarget.rect.minX / wide).rounded())
         var index = Int((target.rect.minX / wide).rounded())
         let isFlick = abs(context.velocity.dx) > 0.35
-        if isFlick, let next = timeline.edge(from: from, isOn: context.velocity.dx > 0) {
+        if isFlick, let next = timeline.flick(from: from, isOn: context.velocity.dx > 0) {
             index = next
         } else if let edge = timeline.edge(near: index), abs(edge - index) * 12 <= shown {
             index = edge

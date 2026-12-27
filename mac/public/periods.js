@@ -22,19 +22,24 @@ export const dateOf = (moment) => {
   return new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate())).toISOString().slice(0, 10);
 };
 
-/** The first and last day of the period that `day` is in. */
-export function spanOf(range, day) {
+/**
+ * The first and last day to show for `day`. A week ends with it, and a month that isn't
+ * over ends with today, or a new one would be almost empty.
+ */
+export function spanOf(range, day, today) {
   if (range === 'day') return { first: day, last: day };
-  if (range === 'week') return { first: monday(day), last: plus(monday(day), 6) };
-  if (range === 'month') return { first: monthStart(day), last: monthEnd(day) };
+  if (range === 'week') return { first: plus(day, -6), last: day };
+  if (range === 'month') return monthEnd(day) < today ? { first: monthStart(day), last: monthEnd(day) } : { first: plus(today, -30), last: today };
   if (range === 'half') return { first: plus(monday(day), -7 * (WEEKS - 1)), last: plus(monday(day), 6) };
   return { first: monthStart(day, -11), last: monthEnd(day) };
 }
 /** The last day of the period before (-1) or after (1). */
 export function step(range, day, by) {
-  const { first, last } = spanOf(range, day);
-  if (by < 0) return plus(first, -1);
-  return range === 'year' ? monthEnd(monthStart(last, 12)) : spanOf(range, range === 'half' ? plus(last, 7 * WEEKS) : plus(last, 1)).last;
+  if (range === 'day') return plus(day, by);
+  if (range === 'week') return plus(day, 7 * by);
+  if (range === 'month') return monthEnd(monthStart(day, by));
+  if (range === 'half') return plus(monday(day), 7 * WEEKS * by + 6);
+  return monthEnd(monthStart(day, 12 * by));
 }
 
 const formatters = new Map();
@@ -63,8 +68,8 @@ function dayName(day, today) {
 }
 function spanName(range, { first, last }, today) {
   if (range === 'day') return dayName(first, today);
-  if (range === 'month') return words({ month: 'long', year: 'numeric' }).format(time(first));
-  const options = range === 'week' ? { day: 'numeric', month: 'long' } : range === 'half' ? { day: 'numeric', month: 'short', year: 'numeric' } : { month: 'short', year: 'numeric' };
+  if (range === 'month' && first === monthStart(last) && last === monthEnd(last)) return words({ month: 'long', year: 'numeric' }).format(time(first));
+  const options = range === 'week' ? { day: 'numeric', month: 'long' } : range === 'half' || range === 'month' ? { day: 'numeric', month: 'short', year: 'numeric' } : { month: 'short', year: 'numeric' };
   return words(options).formatRange(time(first), time(last));
 }
 
@@ -87,7 +92,8 @@ function parts(range, { first, last }) {
   } else {
     for (let day = first; day <= last; day = plus(day, 1)) {
       const date = Number(day.slice(8));
-      const tick = range === 'week' ? words({ weekday: 'short' }).format(time(day)) : (date - 1) % 7 ? '' : String(date);
+      // Not the 29th, or it would touch the next 1.
+      const tick = range === 'week' ? words({ weekday: 'short' }).format(time(day)) : [1, 8, 15, 22].includes(date) ? String(date) : '';
       list.push({ first: day, last: day, into: 'day', name: words({ weekday: 'long', day: 'numeric', month: 'long' }).format(time(day)), tick });
     }
   }
@@ -115,7 +121,7 @@ const averageOf = (days, today) => {
  * history: { days: { "2026-12-27": 8123 }, hours: { "2026-12-27": [24 counts] }, workouts: [{ kind, start, seconds, steps }] }
  */
 export function periodOf(history, { metric, range, day, today }) {
-  const span = spanOf(range, day);
+  const span = spanOf(range, day, today);
   const within = (from, to) => (it) => it >= from && it <= to;
   const title = spanName(range, span, today);
   const all = Object.keys(history.days).concat(history.workouts.map((w) => dateOf(w.start)));

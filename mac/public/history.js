@@ -76,7 +76,7 @@ function restore() {
 }
 /** Shows an earlier period again, with the keyboard on the bar you had opened. */
 function comeOut(change) {
-  const opened = period?.span.first;
+  const opened = period?.span.last;
   const hadFocus = document.activeElement?.closest('#bars, #back');
   picked = null;
   change();
@@ -281,7 +281,8 @@ for (const choice of document.querySelectorAll('[name=range]')) {
   });
   choice.addEventListener('change', () => {
     // From July, "Week" should open a week in July.
-    const { last } = spanOf(range, day ?? dateOf(Date.now()));
+    const today = dateOf(Date.now());
+    const { last } = spanOf(range, day ?? today, today);
     trail = [];
     isPushed = false;
     go({ range: choice.value, day: last });

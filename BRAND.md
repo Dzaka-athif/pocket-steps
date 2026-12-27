@@ -84,7 +84,7 @@ Day, week, month, 6 months and year, for Steps or Workouts. The bars stand on a 
 
 - The big figure is the period's. On the Mac, it's a bar's while you point at that bar. On the iPhone, a tapped bar says its own figure and date in a tooltip above it, and the big figure steps aside until you let the bar go.
 - Click a bar on the Mac, or tap the tooltip on the iPhone, to go into it: a month from the year, a week from 6 months, a day from a week or month. On the Mac, arrows go to the period before and after.
-- On the iPhone, the bars slide under your finger. A flick goes to the next day, week or month. A slow drag stays on any range you leave it on, and the figures follow once it rests. Hold a bar and slide to read along.
+- On the iPhone, the bars slide under your finger. A flick goes a day, a week or a month on. A slow drag stays on any range you leave it on, and the figures follow once it rests. Hold a bar and slide to read along.
 - "Back", Escape and the browser's Back return to exactly where you were, also after a visit to another view. Choosing History or the chosen range again goes to now.
 - After opening a bar, show what was opened. Wait until the pointer moves before reading another bar.
 - The hills and the sunrise grow with the average you're looking at, so a strong month looks like one.
@@ -92,6 +92,7 @@ Day, week, month, 6 months and year, for Steps or Workouts. The bars stand on a 
 - One headline and at most three figures: total, best day, busiest hour. The best day opens. No trends, scores or advice.
 - Every bar can be read in words, by keyboard and by screen readers.
 - Averages leave out today, because it isn't over, and say so.
+- Week and Month end with today at the right, so they're never almost empty on a Monday or the 1st.
 - The oldest period says which day it starts from when only part of it is there.
 - Words never sit straight on the hills. Lists get a panel.
 - Say that it stays on the iPhone and this Mac.

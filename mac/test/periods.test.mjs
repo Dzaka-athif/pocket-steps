@@ -9,23 +9,51 @@ const show = (over, metric, range, day = today) => periodOf(history(over), { met
 const values = (period) => period.bars.map((bar) => bar.value ?? 0);
 
 test('knows which days each range covers', () => {
-  const days = (range, day = today) => { const { first, last } = spanOf(range, day); return [first, last]; };
+  const days = (range, day = today) => { const { first, last } = spanOf(range, day, today); return [first, last]; };
   assert.deepEqual(days('day'), [today, today]);
-  assert.deepEqual(days('week'), ['2026-12-21', today], 'Weeks start on Monday');
-  assert.deepEqual(days('week', '2026-12-21'), ['2026-12-21', today]);
-  assert.deepEqual(days('month', '2028-02-10'), ['2028-02-01', '2028-02-29']);
+  assert.deepEqual(days('week'), ['2026-12-21', today]);
+  assert.deepEqual(days('week', '2026-12-23'), ['2026-12-17', '2026-12-23']);
+  assert.deepEqual(days('month', '2024-02-10'), ['2024-02-01', '2024-02-29']);
+  assert.deepEqual(days('month'), ['2026-11-27', today], 'This month isn’t over');
+  assert.deepEqual(days('month', '2026-12-05'), ['2026-11-27', today]);
   assert.deepEqual(days('half'), ['2026-06-29', today]);
   assert.deepEqual(days('year'), ['2026-01-01', '2026-12-31']);
 });
 
-test('goes back and returns to where it was', () => {
-  for (const range of ['day', 'week', 'month', 'half', 'year']) {
-    const here = spanOf(range, today);
-    const before = spanOf(range, step(range, today, -1));
-    assert.equal(plus(before.last, 1) >= here.first, true, `${range} leaves no gap`);
-    assert.equal(before.last < here.first, true, `${range} doesn't overlap`);
-    assert.deepEqual(spanOf(range, step(range, before.last, 1)), here, range);
+test('ends with today, however new the week or month is', () => {
+  for (const now of ['2026-12-28', '2027-01-01', '2027-03-03', '2026-11-30', '2026-12-31']) { // the first is a Monday
+    const days = Object.fromEntries(Array.from({ length: 60 }, (_, i) => [plus(now, -i), 5000 + i]));
+    for (const range of ['week', 'month']) {
+      const { bars, canGoOn } = periodOf(history({ days }), { metric: 'steps', range, day: now, today: now });
+      assert.equal(bars.length, range === 'week' ? 7 : 31, `${range} ${now}`);
+      assert.equal(bars.at(-1).first, now);
+      assert.equal(bars.at(-1).value, 5000);
+      assert.ok(bars.every((bar) => bar.value));
+      assert.equal(canGoOn, false);
+    }
   }
+});
+
+test('goes back and returns to where it was', () => {
+  for (const now of [today, '2026-12-28', '2027-03-01']) {
+    for (const range of ['day', 'week', 'month', 'half', 'year']) {
+      const show = (day) => spanOf(range, day < now ? day : now, now);
+      const here = show(now);
+      const last = step(range, now, -1);
+      const before = show(last);
+      assert.equal(plus(before.last, 1) >= here.first, true, `${range} leaves no gap`);
+      if (range !== 'month') assert.equal(before.last < here.first, true, `${range} doesn't overlap`);
+      assert.deepEqual(show(step(range, last, 1)), here, range);
+      const earlier = show(step(range, last, -1));
+      assert.equal(plus(earlier.last, 1), before.first, `${range} goes on without a gap`);
+    }
+  }
+});
+
+test('names whole months, and the days of one that isn’t over', () => {
+  const days = { '2026-10-03': 4000, [today]: 10 };
+  assert.match(show({ days }, 'steps', 'month', '2026-11-30').title, /^\D+2026$/);
+  assert.match(show({ days }, 'steps', 'month').title, /27.*27/);
 });
 
 test('averages leave out today, because it is not over', () => {

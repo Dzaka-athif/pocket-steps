@@ -69,6 +69,7 @@ Each walk is saved in `mac/logs/` as a CSV with the time of every message, wheth
 Open **History** on the page or in the iPhone app to see your steps and workouts by day, week, month, 6 months or year. On the page, point at a bar to read it and click it to open it. On the iPhone, swipe left or right to move through time, tap a bar to read it, and tap what it says to open it. **Back** returns to where you were.
 
 - In the iPhone app, open **History** and tap **Allow steps and workouts from Health** once. Without it you only see the last 7 days, which is what the motion sensor remembers.
+- Week and Month end with today: the last 7 and 31 days. Earlier months are whole ones.
 - A day shows each hour, and longer periods show the average steps a day. Averages leave out today until it's over.
 - Workouts come from Health. Walks recorded with Pocket Steps are listed too. If a watch recorded the same walk, it's listed once. The Mac reads its walks from the logs in `mac/logs/`, and the iPhone keeps its own list, starting with this version.
 - iPhones keep Health locked while the phone is locked, so older days and workouts update when you open the app.
