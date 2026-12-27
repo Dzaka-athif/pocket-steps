@@ -14,6 +14,8 @@ struct WalkScreen: View {
     let pairingProblem: String?
     let toggleWalk: () -> Void
     let forgetMac: () -> Void
+    /// Set while the leaderboard could use older days from Health.
+    let addHistory: (() -> Void)?
 
     @State private var rings = 0
     @State private var flashes = 0
@@ -102,6 +104,7 @@ struct WalkScreen: View {
             }
             .allowsHitTesting(false)
 
+            if let addHistory, !isWalking { historyOffer(addHistory).padding(.top, 20) }
             walkButton.padding(.top, 20)
         }
         .padding(.horizontal, 20)
@@ -195,6 +198,24 @@ struct WalkScreen: View {
                 .font(.title2.weight(.semibold).monospacedDigit())
         }
         .accessibilityElement(children: .combine)
+    }
+
+    private func historyOffer(_ add: @escaping () -> Void) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text("The leaderboard only has your last 7 days.")
+                .foregroundStyle(Theme.quiet)
+                .fixedSize(horizontal: false, vertical: true)
+            Button(action: add) {
+                Text("Add this month and last month from Health")
+                    .foregroundStyle(Theme.blue)
+                    .multilineTextAlignment(.leading)
+                    .frame(minHeight: 44)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+        }
+        .font(.subheadline)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private var walkButton: some View {

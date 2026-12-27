@@ -60,10 +60,13 @@ Each walk is saved in `mac/logs/` as a CSV with the time of every message, wheth
 
 Click **Leaderboard** on the page, pick a nickname and you're in. There's no email or password. Everyone is on one global board, and you can also make groups and send friends the invite code. They need Pocket Steps on their own Mac and iPhone.
 
-- **Live** is the walk someone is on now, updated about every 10 seconds. **Today** moves with it.
+- **Live** is the walk someone is on now, updated about every 10 seconds.
+- **Every other column counts whole days**, not only walks. The totals come from the iPhone's motion sensor, and from Health if you allow it.
+- **Today** moves while you walk. Steps from the rest of the day are added the next time you open the app.
 - **Yesterday**, **Week** (Monday to Sunday) and **Month** only count days that have finished where that person lives. On a Monday you see last week's result, and on the 1st last month's.
-- Others see your nickname, your step totals and when you're walking, but not your past walks. In **Groups and settings** you can hide from the global board or delete yourself.
-- Nothing is sent before you join. After that, this Mac sends each walk's step count, start and end, and your time zone. A walk that couldn't be sent within a day of ending doesn't count.
+- Others see your nickname, your steps for each period and the walk you're on, but not when you walked. In **Groups and settings** you can hide from the global board or delete yourself.
+- Nothing is sent before you join. After that, this Mac sends your total for each day of this month and last month, the steps and start of the walk you're on, and your time zone. When you walked isn't kept.
+- The motion sensor remembers 7 days. To add the rest, tap **Add this month and last month from Health** in the iPhone app. Steps typed into Health by hand don't count. iPhones keep Health locked while the phone is locked, so those days arrive when you open the app.
 - Your place is tied to this Mac, in `~/Library/Application Support/Pocket Steps/leaderboard.json`. If that file is lost, you start again with a new nickname.
 
 It runs on Supabase. The tables and rules are in `supabase/migrations/`, and `mac/leaderboard.mjs` talks to them. To check the rules against the real database without leaving anything behind, run `supabase db query --remote -f supabase/tests/leaderboard.sql`.

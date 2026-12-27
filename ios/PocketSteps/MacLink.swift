@@ -27,11 +27,14 @@ final class MacLink: @unchecked Sendable {
         var refused: String?
         /// The number of the message the Mac has received.
         var ack: Int?
+        /// Whether this Mac is on the leaderboard, which needs the total for each day.
+        var days: Bool?
     }
 
     private let queue = DispatchQueue(label: "MacLink")
     private let onStatus: @Sendable (Status) -> Void
     private let onPaired: @Sendable (PairedMac) -> Void
+    private let onWantsDays: @Sendable (Bool) -> Void
 
     private var mac: PairedMac?
     private var code: String?
@@ -40,6 +43,9 @@ final class MacLink: @unchecked Sendable {
     private var attempt = 0
     private var connection: NWConnection?
     private var isSignedIn = false
+    private var wantsDays = false {
+        didSet { if wantsDays != oldValue { onWantsDays(wantsDays) } }
+    }
     private var received = Data()
     private var lastHeard = Date.distantPast
     private var seq = 0
@@ -55,13 +61,16 @@ final class MacLink: @unchecked Sendable {
     /// The Mac answers every message, so this much silence means the connection is dead.
     private let silenceLimit: TimeInterval = 8
 
-    /// `onPaired` is called once the Mac has accepted a pairing code.
+    /// `onPaired` is called once the Mac has accepted a pairing code, and `onWantsDays`
+    /// when it joins or leaves the leaderboard. Older versions on the Mac never ask.
     init(
         onStatus: @escaping @Sendable (Status) -> Void,
-        onPaired: @escaping @Sendable (PairedMac) -> Void
+        onPaired: @escaping @Sendable (PairedMac) -> Void,
+        onWantsDays: @escaping @Sendable (Bool) -> Void
     ) {
         self.onStatus = onStatus
         self.onPaired = onPaired
+        self.onWantsDays = onWantsDays
         // A walk still in progress means iOS closed the app before End was tapped.
         endings = EndingStore.unsent.load() + EndingStore.current.load()
         // Numbers must keep rising, or the Mac takes a saved ending for a repeat.
@@ -257,7 +266,9 @@ final class MacLink: @unchecked Sendable {
         guard let mac else { return }
         let answer = try? JSONDecoder().decode(Answer.self, from: line)
         if isSignedIn {
-            if let ack = answer?.ack, let index = endings.firstIndex(where: { $0.seq == ack }) { endings.remove(at: index) }
+            guard let answer, let ack = answer.ack else { return }
+            if let index = endings.firstIndex(where: { $0.seq == ack }) { endings.remove(at: index) }
+            wantsDays = answer.days == true
             return
         }
         // The Mac's first line says whether it accepts this iPhone.
@@ -310,6 +321,7 @@ final class MacLink: @unchecked Sendable {
 
     private func dropConnection() {
         isSignedIn = false
+        wantsDays = false
         received = Data()
         connection?.stateUpdateHandler = nil
         connection?.cancel()

@@ -4,6 +4,8 @@
 
 const isCount = (n) => Number.isFinite(n) && n >= 0;
 const optional = (n) => (isCount(n) ? n : null);
+const isDay = (text) => typeof text === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(text);
+const MAX_DAYS = 100; // the phone sends two months at most
 
 export function parseMessage(line) {
   let m;
@@ -14,6 +16,11 @@ export function parseMessage(line) {
   }
   if (!m || typeof m !== 'object') return null;
   if (m.type === 'ping' || m.type === 'forget') return { type: m.type, seq: optional(m.seq) };
+  if (m.type === 'days') {
+    const days = Object.entries(m.days ?? {});
+    if (!isCount(m.seq) || days.length > MAX_DAYS || !days.every(([day, steps]) => isDay(day) && isCount(steps))) return null;
+    return { type: 'days', seq: m.seq, days: Object.fromEntries(days.map(([day, steps]) => [day, Math.round(steps)])) };
+  }
   if (m.type !== 'update' && m.type !== 'end') return null;
   if (typeof m.session !== 'string' || !/^[A-Za-z0-9-]{1,64}$/.test(m.session)) return null;
   if (!isCount(m.seq) || !isCount(m.steps) || !isCount(m.startedAt)) return null;
@@ -24,6 +31,7 @@ export function parseMessage(line) {
     steps: Math.round(m.steps),
     startedAt: m.startedAt,
     today: optional(m.today),
+    day: isDay(m.day) ? m.day : null, // the date `today` is for
     cadence: optional(m.cadence),
     sampleAt: optional(m.sampleAt),
     endedAt: optional(m.endedAt),
@@ -37,6 +45,7 @@ export function startWalk(m, now) {
     startedAt: m.startedAt,
     steps: 0,
     today: null,
+    day: null,
     cadence: null,
     background: false,
     ended: false,
@@ -69,6 +78,7 @@ export function applyMessage(walk, m, now) {
     seq: m.seq,
     steps: Math.max(walk.steps, m.steps),
     today: m.today ?? walk.today,
+    day: m.today === null ? walk.day : m.day,
     cadence: m.cadence,
     background: m.background,
     ended: m.type === 'end',

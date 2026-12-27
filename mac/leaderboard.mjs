@@ -1,6 +1,7 @@
-// Sends your walks to the online leaderboard, if you joined it, and reads the boards.
-// Nothing leaves this Mac until you pick a nickname. After that it sends the step
-// count, start and end of each walk, and your time zone.
+// Sends your steps to the online leaderboard, if you joined it, and reads the boards.
+// Nothing leaves this Mac until you pick a nickname. After that it sends your total
+// for each day of this month and last month, the steps and start of the walk you're
+// on, and your time zone.
 // The rules, such as who sees what, are in supabase/migrations.
 
 import { chmod, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
@@ -15,7 +16,7 @@ const PROJECT = {
 };
 const SEND_EVERY_MS = 10_000;
 const TIMEOUT_MS = 10_000;
-const GIVE_UP_MS = 24 * 60 * 60_000; // the database refuses walks that ended before this
+const QUIET_MS = 30_000; // a phone that said nothing for this long isn't shown as walking
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const PERIODS = ['today', 'yesterday', 'week', 'month'];
 
@@ -34,13 +35,15 @@ export async function openLeaderboard({
   await mkdir(dir, { recursive: true });
   await chmod(dir, 0o700);
 
-  // { refreshToken, timeZone, unsent } once joined. `unsent` holds finished walks that
-  // couldn't be sent yet, so they survive a restart.
+  // { refreshToken, nickname, timeZone } once joined.
   let account = await load(file);
   let access = null; // { token, until }
   let refreshing = null;
   let current = null; // the walk under way, or the last one
-  let sentAt = null; // the time of the phone message that was last passed on
+  let sentWalk = null; // which phone message was last passed on
+  // Totals still to send, like { '2026-12-27': 8123 }. Not kept across a restart: the
+  // phone sends them all again when it reconnects.
+  let days = {};
   let sending = null;
   let lastRefusal = null;
   let stopped = false;
@@ -112,51 +115,39 @@ export async function openLeaderboard({
     });
   };
 
-  const sendWalk = (walk) =>
-    call('save_walk', {
-      id: walk.id,
-      steps: walk.steps,
-      started_at: new Date(walk.startedAt).toISOString(),
-      ended_at: walk.ended ? new Date(Math.max(walk.endedAt, walk.startedAt)).toISOString() : null,
-    });
+  const addDays = (totals) => {
+    for (const [day, steps] of Object.entries(totals)) days[day] = Math.max(days[day] ?? 0, steps);
+  };
 
   const sendAll = async () => {
-    // Oldest first: a walk can't start before the one before it has ended.
-    while (account?.unsent.length) {
-      const [walk] = account.unsent;
-      try {
-        if (Date.now() - walk.endedAt < GIVE_UP_MS) await sendWalk(walk);
-      } catch (error) {
-        if (!error.isFinal) throw error;
-        log(`The leaderboard didn’t take a walk: ${error.message}`);
-      }
-      if (!account) return;
-      account.unsent = account.unsent.filter((other) => other !== walk);
-      await save();
-    }
+    const walk = current;
     // Only passed on when the phone said something new, so a lost phone stops being live.
-    if (!account || !current || current.ended || current.lastMessageAt === sentAt) return;
-    const at = current.lastMessageAt;
-    await sendWalk(current);
-    sentAt = at;
+    const version = walk && `${walk.id} ${walk.lastMessageAt} ${walk.ended}`;
+    const totals = Object.entries(days);
+    if (version === sentWalk && !totals.length) return;
+    const isLive = walk && !walk.ended && Date.now() - walk.lastMessageAt < QUIET_MS;
+    try {
+      await call('save_steps', {
+        days: Object.fromEntries(totals),
+        live_steps: isLive ? walk.steps : null,
+        live_since: isLive ? new Date(walk.startedAt).toISOString() : null,
+      });
+    } catch (error) {
+      if (!error.isFinal) throw error;
+      // Sending the same again won't help. The next message may be fine.
+      if (error.message !== lastRefusal) log(`The leaderboard didn’t take these steps: ${error.message}`);
+      lastRefusal = error.message;
+    }
+    sentWalk = version;
+    for (const [day, steps] of totals) if (days[day] === steps) delete days[day];
   };
   /** Never two at once, or an older count could arrive last. */
   const flush = () => {
     if (!account?.nickname || stopped) return Promise.resolve();
     sending ??= sendAll()
-      .catch((error) => {
-        // Tried again soon, so say it once.
-        if (error.isFinal && error.message !== lastRefusal) log(`The leaderboard didn’t take these steps: ${error.message}`);
-        lastRefusal = error.message;
-      })
+      .catch(() => {}) // Offline. The timer tries again soon.
       .finally(() => (sending = null));
     return sending;
-  };
-
-  const keepEnding = (walk) => {
-    const { id, steps, startedAt, endedAt } = walk;
-    account.unsent.push({ id, steps, startedAt, endedAt, ended: true });
-    return save();
   };
 
   const timer = setInterval(async () => {
@@ -181,11 +172,17 @@ export async function openLeaderboard({
 
     /** Told about every change to the walk. */
     follow(walk) {
-      if (!walk || !UUID.test(walk.id)) return;
+      if (!walk || walk === current || !UUID.test(walk.id)) return;
       const hasEnded = walk.ended && !(current?.id === walk.id && current.ended);
       current = walk;
-      if (!hasEnded || !account?.nickname) return;
-      keepEnding(walk).then(flush, (error) => log(`Could not save a walk for the leaderboard: ${error.message}`));
+      if (walk.day && walk.today !== null) addDays({ [walk.day]: walk.today });
+      if (hasEnded) flush();
+    },
+
+    /** The phone's total for each day, which includes steps outside Pocket Steps. */
+    addDays(totals) {
+      addDays(totals);
+      flush();
     },
 
     /** Joins, or changes the nickname. */
@@ -194,18 +191,14 @@ export async function openLeaderboard({
       const isNew = !account;
       if (isNew) {
         const session = await request('/auth/v1/signup', { body: {} });
-        account = { refreshToken: null, nickname: null, timeZone: null, unsent: [] };
+        account = { refreshToken: null, nickname: null, timeZone: null };
         await keepSession(session);
       }
       const zone = timeZone();
       await call('set_profile', { nickname, time_zone: zone });
-      const isFirst = !account.nickname;
       Object.assign(account, { nickname, timeZone: zone });
       await save();
-      if (!isFirst) return;
-      // The walk on screen counts too.
-      if (current?.ended) await keepEnding(current);
-      await flush();
+      await flush(); // the walk on screen
     },
 
     /** A board, and everything shown around it. */
@@ -248,7 +241,8 @@ export async function openLeaderboard({
       await call('delete_me');
       account = null;
       access = null;
-      sentAt = null;
+      sentWalk = null;
+      days = {};
       await save();
     },
 
@@ -272,7 +266,7 @@ async function load(file) {
   try {
     const saved = JSON.parse(await readFile(file, 'utf8'));
     if (typeof saved?.refreshToken !== 'string') return null;
-    return { nickname: null, timeZone: null, ...saved, unsent: Array.isArray(saved.unsent) ? saved.unsent : [] };
+    return { nickname: null, timeZone: null, ...saved };
   } catch (error) {
     if (error.code === 'ENOENT' || error instanceof SyntaxError) return null;
     throw error;

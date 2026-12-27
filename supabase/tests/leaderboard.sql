@@ -26,7 +26,7 @@ declare
   ann uuid := '00000000-0000-0000-0000-00000000000a';
   ben uuid := '00000000-0000-0000-0000-00000000000b';
   eve uuid := '00000000-0000-0000-0000-00000000000c';
-  club uuid; code text; walk uuid := gen_random_uuid(); began timestamptz := now() - interval '10 minutes'; board record;
+  club uuid; code text; began timestamptz := now() - interval '10 minutes'; today date := (now() at time zone 'UTC')::date;
 begin
   perform pg_temp.act_as(ann);
   perform pg_temp.fails($q$select public.create_group('Club')$q$, 'nickname');
@@ -40,13 +40,20 @@ begin
   perform pg_temp.fails($q$select public.join_group('wrong')$q$, 'invite');
   perform public.join_group(code);
   perform public.join_group(code); -- twice is fine
-  perform public.save_walk(walk, 900, began);
-  perform public.save_walk(walk, 1000, began);
-  perform public.save_walk(walk, 950, began); -- arrived late, so it's ignored
-  perform pg_temp.fails(format('select public.save_walk(%L, 9000, %L)', walk, began), 'more steps');
-  perform pg_temp.fails(format('select public.save_walk(gen_random_uuid(), 10, %L)', began), 'already on a walk');
-  perform pg_temp.fails($q$select public.save_walk(gen_random_uuid(), 10, now() + interval '1 day')$q$, 'times');
-
+  perform public.save_steps(jsonb_build_object(today, 2900), 900, began);
+  perform public.save_steps(jsonb_build_object(today, 3000), 1000, began);
+  perform public.save_steps(jsonb_build_object(today, 2950), 1000, began); -- arrived late, so the total stays
+  perform pg_temp.fails(format('select public.save_steps(live_steps => 9000, live_since => %L)', began), 'more steps');
+  perform pg_temp.fails('select public.save_steps(live_steps => 10)', 'more steps');
+  perform pg_temp.fails($q$select public.save_steps(live_steps => 10, live_since => now() + interval '1 day')$q$, 'more steps');
+  perform pg_temp.fails(format('select public.save_steps(jsonb_build_object(%L, 100001))', today), 'more steps');
+  perform pg_temp.fails(format('select public.save_steps(jsonb_build_object(%L, -1))', today), 'more steps');
+  perform pg_temp.fails($q$select public.save_steps('[1, 2]')$q$, 'days');
+  perform pg_temp.fails($q$select public.save_steps((select jsonb_object_agg(n, 1) from generate_series(1, 101) n))$q$, 'days');
+  -- Only days a board can show are kept: no future, and nothing before last month.
+  perform public.save_steps(jsonb_build_object(today + 1, 7, (date_trunc('month', today) - interval '1 month')::date - 1, 7), 1000, began);
+  assert (select count(*) from public.days) = 1, 'Kept a day no board shows';
+  assert (select steps from public.days) = 3000, 'Wrong total for today';
 end $$;
 
 reset role;
@@ -73,12 +80,6 @@ begin
   end loop;
 end $$;
 
--- Days that finished earlier. Yesterday is always in the week and month being shown.
-insert into public.days (person_id, day, steps)
-select '00000000-0000-0000-0000-00000000000b', (now() at time zone 'UTC')::date - ago, steps
-from (values (1, 500), (7, 50), (8, 5), (30, 40), (31, 4)) as past (ago, steps);
-insert into public.days (person_id, day, steps)
-values ('00000000-0000-0000-0000-00000000000a', (now() at time zone 'UTC')::date - 1, 800);
 set local role authenticated;
 
 do $$
@@ -86,22 +87,24 @@ declare
   ann uuid := '00000000-0000-0000-0000-00000000000a';
   ben uuid := '00000000-0000-0000-0000-00000000000b';
   eve uuid := '00000000-0000-0000-0000-00000000000c';
-  club uuid; walk uuid; began timestamptz := now() - interval '10 minutes'; board record;
+  club uuid; began timestamptz := now() - interval '10 minutes'; board record;
   yesterday date := (now() at time zone 'UTC')::date - 1; week_steps bigint; month_steps bigint;
 begin
+  -- Days that finished earlier. Yesterday is always in the week and month being shown.
   perform pg_temp.act_as(ben);
-  select id into walk from public.walks;
+  perform public.save_steps((select jsonb_object_agg(yesterday + 1 - ago, steps) from (values (1, 500), (7, 50), (8, 5), (20, 40)) as past (ago, steps)), 1000, began);
   select sum(steps) filter (where day >= date_trunc('week', yesterday)), sum(steps) filter (where day >= date_trunc('month', yesterday))
     into week_steps, month_steps from public.days where day <= yesterday;
 
-  -- Ann sees Ben's steps on both boards, but not the walk itself.
+  -- Ann sees Ben's steps on both boards, but not his days.
   perform pg_temp.act_as(ann);
+  perform public.save_steps(jsonb_build_object(yesterday, 800));
   select group_id into club from public.my_groups();
   select * into board from public.group_board(club) where nickname = 'Ben';
-  assert board.place = 1 and board.live = 1000 and board.today = 1000 and board.yesterday = 500 and board.week = week_steps
-    and board.month = month_steps and board.total = 1599 and not board.is_me, 'group board: ' || board::text;
+  assert board.place = 1 and board.live = 1000 and board.today = 3000 and board.yesterday = 500 and board.week = week_steps
+    and board.month = month_steps and not board.is_me, 'group board: ' || board::text;
   select * into board from public.global_board() where nickname = 'Ben';
-  assert board.live = 1000 and board.today = 1000 and board.month = month_steps and not board.is_me, 'global board: ' || coalesce(board::text, 'missing');
+  assert board.live = 1000 and board.today = 3000 and board.month = month_steps and not board.is_me, 'global board: ' || coalesce(board::text, 'missing');
   -- Ben leads today, but today doesn't count towards the others yet.
   assert (select nickname from public.group_board(club, 'today') limit 1) = 'Ben', 'Wrong leader today';
   assert (select nickname from public.group_board(club, 'yesterday') limit 1) = 'Ann', 'Wrong leader yesterday';
@@ -114,11 +117,9 @@ begin
   assert (select yesterday between first_day and last_day from public.board_dates('month')), 'Wrong month';
   assert (select count(*) from public.group_board(club)) = 2, 'Someone is missing from the group';
   assert public.walking_now() >= 1, 'Nobody is walking';
-  assert (select count(*) from public.walks) = 0, 'Ann can read a walk that isn''t hers';
+  assert (select count(*) from public.live) = 0, 'Ann can read a walk that isn''t hers';
   assert not exists (select 1 from public.days where person_id <> ann), 'Ann can read days that aren''t hers';
   assert (select count(*) from public.people) = 1, 'Ann can read people directly';
-  -- Sending Ben's walk as Ann changes nothing.
-  perform public.save_walk(walk, 1100, began);
 
   -- Eve isn't in the group.
   perform pg_temp.act_as(eve);
@@ -128,34 +129,28 @@ begin
   perform pg_temp.fails(format('select * from public.board(array[%L]::uuid[], current_date)', ben), 'permission denied');
   perform pg_temp.fails('select * from public.groups', 'permission denied');
   perform pg_temp.fails('select * from public.members', 'permission denied');
-  perform pg_temp.fails($q$insert into public.walks (id, person_id, steps, started_at) values (gen_random_uuid(), auth.uid(), 99999, now())$q$, 'permission denied');
-  perform pg_temp.fails('update public.walks set steps = 99999', 'permission denied');
+  perform pg_temp.fails($q$insert into public.live (person_id, steps) values (auth.uid(), 99999)$q$, 'permission denied');
+  perform pg_temp.fails('update public.live set steps = 99999', 'permission denied');
   perform pg_temp.fails('update public.days set steps = 99999', 'permission denied');
-  perform pg_temp.fails($q$select public.save_walk(gen_random_uuid(), 100, now() - interval '3 days', now() - interval '3 days')$q$, 'times');
-  -- A walk that ended yesterday but only arrives now counts for yesterday.
-  perform public.save_walk(gen_random_uuid(), 100, began - interval '1 day', now() - interval '1 day');
-  assert (select steps from public.days where day = (now() at time zone 'UTC')::date - 1) = 100, 'A late walk went to the wrong day';
 
   perform pg_temp.act_as(ben);
-  assert (select steps from public.walks) = 1000, 'Ben''s walk changed';
+  assert (select steps from public.live) = 1000, 'Ben''s walk changed';
   perform public.set_global(false);
   assert not exists (select 1 from public.global_board() where nickname = 'Ben'), 'Ben left the global board but is still on it';
   assert exists (select 1 from public.group_board(club) where nickname = 'Ben'), 'Leaving the global board took Ben out of his group';
-  perform public.save_walk(walk, 1010, began, now());
-  perform public.save_walk(walk, 1500, began); -- it has ended, so this is ignored
-  assert (select steps from public.walks) = 1010, 'An ended walk changed';
+  perform public.save_steps(jsonb_build_object(yesterday + 1, 3010)); -- the walk ended
   select * into board from public.group_board(club) where nickname = 'Ben';
-  assert board.today = 1010 and board.yesterday = 500 and board.week = week_steps, 'Walking changed the wrong day: ' || board::text;
+  assert board.today = 3010 and board.yesterday = 500 and board.week = week_steps, 'Walking changed the wrong day: ' || board::text;
   assert (select live from public.group_board(club) where nickname = 'Ben') is null, 'Ben finished but still shows as walking';
   perform public.delete_me();
 end $$;
 
 reset role;
 do $$ begin
-  assert not exists (select 1 from public.walks where person_id = '00000000-0000-0000-0000-00000000000b'), 'Deleting an account left walks behind';
+  assert not exists (select 1 from public.live where person_id = '00000000-0000-0000-0000-00000000000b'), 'Deleting an account left walks behind';
   assert not exists (select 1 from public.days where person_id = '00000000-0000-0000-0000-00000000000b'), 'Deleting an account left days behind';
   assert not exists (select 1 from public.members where person_id = '00000000-0000-0000-0000-00000000000b'), 'Deleting an account left a membership behind';
-  assert not has_function_privilege('anon', 'public.save_walk(uuid, integer, timestamptz, timestamptz)', 'execute'), 'Anyone can save a walk';
+  assert not has_function_privilege('anon', 'public.save_steps(jsonb, integer, timestamptz)', 'execute'), 'Anyone can save steps';
 end $$;
 rollback;
 select 'All checks passed' as result;

@@ -8,7 +8,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { connectPhone, newSecret, readLink } from './phone.mjs';
-import { startPretendDatabase } from './pretend-database.mjs';
+import { dateHere, startPretendDatabase } from './pretend-database.mjs';
 import { startServer } from './server.mjs';
 
 const dir = await mkdtemp(path.join(os.tmpdir(), 'pocket-steps-demo-'));
@@ -25,10 +25,17 @@ const startedAt = Date.now();
 let seq = 0;
 let steps = 0;
 let sampleAt = null;
-const send = (type) =>
-  phone
-    .send({ type, session, seq: seq++, steps, today: 3120 + steps, cadence: 1.7, startedAt, sampleAt, background: true })
-    .catch(() => {});
+let hasSentDays = false;
+const send = async (type) => {
+  const message = { type, session, seq: seq++, steps, today: 3120 + steps, day: dateHere(), cadence: 1.7, startedAt, sampleAt, background: true };
+  const answer = await phone.send(message).catch(() => ({}));
+  // Like the iPhone, only send earlier days once this Mac has joined the leaderboard.
+  if (answer.days && !hasSentDays) {
+    const earlier = Array.from({ length: 40 }, (_, ago) => [dateHere(ago + 1), 3000 + ((ago * 2711) % 6000)]);
+    phone.send({ type: 'days', seq: seq++, days: Object.fromEntries(earlier) }).catch(() => {});
+  }
+  hasSentDays = Boolean(answer.days);
+};
 
 send('update');
 const timers = [

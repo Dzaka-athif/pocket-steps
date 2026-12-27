@@ -2,6 +2,7 @@ import SwiftUI
 
 struct ContentView: View {
     let tracker: WalkTracker
+    @Environment(\.scenePhase) private var phase
     @State private var pairing: PairingCode?
     @State private var isAsking = false
     @State private var isUnreadable = false
@@ -25,9 +26,11 @@ struct ContentView: View {
                     Task { await tracker.startWalk() }
                 }
             },
-            forgetMac: { isForgetting = true }
+            forgetMac: { isForgetting = true },
+            addHistory: tracker.canAddHistory ? { Task { await tracker.addHistory() } } : nil
         )
         .task { tracker.connect() }
+        .onChange(of: phase) { if phase == .active { tracker.sendDays() } }
         .onOpenURL { link in
             pairing = PairingCode(link: link)
             isAsking = pairing != nil

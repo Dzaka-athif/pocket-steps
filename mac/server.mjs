@@ -2,7 +2,7 @@
 //   Phone -> this Mac:  one JSON message per line over TLS 1.3, found through Bonjour
 //                       (pairing.mjs decides which phone may connect)
 //   This Mac -> page:   server-sent events, reachable from this Mac only
-//   This Mac -> online: walks for the leaderboard, only after joining it (leaderboard.mjs)
+//   This Mac -> online: steps for the leaderboard, only after joining it (leaderboard.mjs)
 
 import { spawn } from 'node:child_process';
 import { appendFile, chmod, mkdir, readFile } from 'node:fs/promises';
@@ -74,6 +74,7 @@ export async function startServer({
 
   const receive = (m) => {
     const now = Date.now();
+    if (m.type === 'days') return leaderboard.addDays(m.days);
     if (m.type === 'ping') {
       // A ping means the phone isn't on a walk, so its "end" message got lost.
       if (walk && !walk.ended) walk = { ...walk, ended: true, endedAt: walk.lastMessageAt };
@@ -147,7 +148,8 @@ export async function startServer({
         return;
       }
       receive(m);
-      say({ ack: m.seq });
+      // The phone only sends its daily totals when this asks for them.
+      say({ ack: m.seq, ...(leaderboard.isJoined && { days: true }) });
       publish();
     };
 

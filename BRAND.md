@@ -70,6 +70,7 @@ A plain table in a panel, opened from the bottom of the page. It shows place, na
 
 - Live is its own column on every period, in ember. It's what no other step app has.
 - Only Today moves. The line above the table says which days are counted.
+- Every period counts whole days, never only walks. Mixing the two would make the places unfair.
 - Your own row is bold and says "(you)", never just a color.
 - Say who can see what before someone joins, not after.
 - Leaving and deleting ask once more, in the button itself.

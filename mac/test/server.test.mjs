@@ -66,6 +66,12 @@ test('rejects malformed messages', () => {
   assert.equal(parseMessage(JSON.stringify(message({ session: '../../etc' }))), null);
   assert.equal(parseMessage(JSON.stringify(message({ steps: -1 }))), null);
   assert.equal(parseMessage(JSON.stringify(message({ steps: '5' }))), null);
+  const days = (value) => parseMessage(JSON.stringify({ type: 'days', seq: 1, days: value }));
+  assert.deepEqual(days({ '2026-12-26': 5000.4 }), { type: 'days', seq: 1, days: { '2026-12-26': 5000 } });
+  assert.equal(days({ '__proto__x': 1 }), null);
+  assert.equal(days({ '2026-12-26': -1 }), null);
+  assert.equal(days(Object.fromEntries(Array.from({ length: 101 }, (_, i) => [`${2000 + i}-01-01`, i]))), null);
+  assert.equal(parseMessage(JSON.stringify(message({ day: 'today' }))).day, null);
 });
 
 test('carries a walk across a reconnect and logs it', async () => {

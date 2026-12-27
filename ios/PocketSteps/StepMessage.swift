@@ -4,7 +4,7 @@ import Foundation
 /// message is corrected by the next one.
 struct StepMessage: Codable, Sendable {
     enum Kind: String, Codable, Sendable {
-        case ping, update, end, forget
+        case ping, update, end, forget, days
     }
 
     var type: Kind
@@ -12,6 +12,8 @@ struct StepMessage: Codable, Sendable {
     var session: String?
     var steps: Int?
     var today: Int?
+    /// The date `today` is for, so a count from before midnight never lands on the next day.
+    var day: String?
     /// Steps per second.
     var cadence: Double?
     /// Times are milliseconds since 1970.
@@ -19,6 +21,8 @@ struct StepMessage: Codable, Sendable {
     var sampleAt: Double?
     var endedAt: Double?
     var background: Bool?
+    /// Total steps for each day, only for the leaderboard.
+    var days: [String: Int]?
 }
 
 extension Date {

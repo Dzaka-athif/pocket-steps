@@ -1,16 +1,17 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { mkdtemp, readFile, rm, stat } from 'node:fs/promises';
+import { mkdtemp, rm, stat } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 import { openLeaderboard } from '../leaderboard.mjs';
-import { startPretendDatabase } from '../pretend-database.mjs';
+import { connectPhone, newSecret, readLink } from '../phone.mjs';
+import { dateHere, startPretendDatabase } from '../pretend-database.mjs';
 import { startServer } from '../server.mjs';
 
 const MINUTE = 60_000;
 const walkOf = (over = {}) => ({
-  id: randomUUID(), steps: 100, startedAt: Date.now() - 5 * MINUTE, endedAt: null, ended: false, lastMessageAt: Date.now(), ...over,
+  id: randomUUID(), steps: 100, today: 1100, day: '2026-12-27', startedAt: Date.now() - 5 * MINUTE, endedAt: null, ended: false, lastMessageAt: Date.now(), ...over,
 });
 const until = async (isDone) => {
   for (let i = 0; i < 200; i++) {
@@ -38,7 +39,7 @@ async function withBoard(run, options = {}) {
     await rm(dir, { recursive: true });
   }
 }
-const sent = (database) => database.requests.filter((r) => r.path.endsWith('/save_walk')).map((r) => r.body);
+const sent = (database) => database.requests.filter((r) => r.path.endsWith('/save_steps')).map((r) => r.body);
 
 test('sends nothing before you join', () =>
   withBoard(async ({ board, database }) => {
@@ -55,42 +56,49 @@ test('joining sends the walk on screen, then only new messages', () =>
     board.follow(walk);
     await board.join('  Dza  k ');
     assert.equal((await board.read()).me.nickname, 'Dza k');
-    assert.deepEqual(sent(database).map((w) => w.steps), [100]);
+    assert.deepEqual(sent(database), [{ days: { '2026-12-27': 1100 }, live_steps: 100, live_since: new Date(walk.startedAt).toISOString() }]);
     await new Promise((r) => setTimeout(r, 80));
     assert.equal(sent(database).length, 1, 'A phone that went quiet must not stay live');
-    board.follow({ ...walk, steps: 120, lastMessageAt: walk.lastMessageAt + 1 });
-    await until(() => sent(database).at(-1).steps === 120);
+    board.follow({ ...walk, steps: 120, today: 1120, lastMessageAt: walk.lastMessageAt + 1 });
+    await until(() => sent(database).at(-1).live_steps === 120);
+    assert.equal(database.days.get('2026-12-27'), 1120);
     assert.equal((await stat(path.join(dir, 'leaderboard.json'))).mode & 0o777, 0o600);
   }));
 
-test('keeps a finished walk until it gets through, even across a restart', () =>
-  withBoard(async ({ board, open, database, dir }) => {
-    await board.join('Dza');
-    database.breakWith(503);
-    const walk = walkOf({ steps: 900, ended: true, endedAt: Date.now() });
-    board.follow(walk);
-    board.follow(walk);
-    await until(() => sent(database).length > 1);
-    await board.stop();
-    assert.equal(JSON.parse(await readFile(path.join(dir, 'leaderboard.json'), 'utf8')).unsent.length, 1);
-    database.breakWith(null);
-    await open();
-    await until(() => database.walks.size === 1);
-    assert.equal([...database.walks.values()][0].steps, 900);
-  }));
-
-test('sends a finished walk before the next one', () =>
+test('keeps the totals until they get through', () =>
   withBoard(async ({ board, database }) => {
     await board.join('Dza');
     database.breakWith(503);
-    const first = walkOf({ ended: true, endedAt: Date.now() });
-    const second = walkOf({ startedAt: Date.now() });
-    board.follow(first);
-    board.follow(second);
-    await until(() => sent(database).length > 0);
+    const walk = walkOf();
+    board.addDays({ '2026-12-01': 8000, '2026-12-26': 5000 });
+    board.follow(walk);
+    await until(() => sent(database).length > 1);
+    const ended = { ...walk, today: 1900, ended: true, endedAt: Date.now() };
+    board.follow(ended);
     database.breakWith(null);
-    await until(() => database.walks.size === 2);
-    assert.deepEqual([...database.walks.keys()], [first.id, second.id]);
+    await until(() => database.days.size === 3);
+    assert.deepEqual(Object.fromEntries(database.days), { '2026-12-01': 8000, '2026-12-26': 5000, '2026-12-27': 1900 });
+    assert.equal(sent(database).at(-1).live_steps, null, 'A finished walk must not stay live');
+    // The phone keeps saying hello after a walk. That's nothing new.
+    const before = database.requests.length;
+    for (let i = 0; i < 4; i++) {
+      board.follow(ended);
+      await new Promise((r) => setTimeout(r, 20));
+    }
+    assert.equal(database.requests.length, before);
+  }));
+
+test('drops totals the rules refuse instead of sending them forever', () =>
+  withBoard(async ({ board, database }) => {
+    await board.join('Dza');
+    database.breakWith(400);
+    board.addDays({ '2026-12-26': 5000 });
+    await until(() => sent(database).length === 1);
+    await new Promise((r) => setTimeout(r, 80));
+    assert.equal(sent(database).length, 1);
+    database.breakWith(null);
+    board.addDays({ '2026-12-26': 6000 });
+    await until(() => database.days.get('2026-12-26') === 6000);
   }));
 
 test('follows you to another time zone', () => {
@@ -126,6 +134,39 @@ test('deleting yourself leaves nothing behind', () =>
     await new Promise((r) => setTimeout(r, 60));
     assert.equal(database.requests.length, before);
   }));
+
+test('asks the phone for its days only while on the leaderboard', async () => {
+  const dir = await mkdtemp(path.join(os.tmpdir(), 'pocket-steps-'));
+  const database = await startPretendDatabase();
+  const server = await startServer({
+    httpPort: 0, phonePort: 0, advertise: false, logDir: dir, dataDir: path.join(dir, 'data'), leaderboard: { project: database.project, sendEvery: 20 }, log() {},
+  });
+  const home = `http://localhost:${server.httpPort}`;
+  const post = (action, body = {}) => fetch(`${home}/leaderboard/${action}`, { method: 'POST', headers: { origin: home }, body: JSON.stringify(body) });
+  const { fingerprint, code } = readLink(server.state().pairingLink);
+  const phone = await connectPhone({ port: server.phonePort, fingerprint, code, secret: newSecret() });
+  const walk = { type: 'update', session: randomUUID(), steps: 40, startedAt: Date.now() - MINUTE, sampleAt: Date.now() };
+  try {
+    assert.deepEqual(await phone.send({ type: 'ping', seq: 1 }), { ack: 1 });
+    await post('join', { nickname: 'Dza' });
+    assert.deepEqual(await phone.send({ type: 'ping', seq: 2 }), { ack: 2, days: true });
+    await phone.send({ ...walk, seq: 3, today: 3040, day: dateHere() });
+    await phone.send({ type: 'days', seq: 4, days: { [dateHere(1)]: 7000, [dateHere()]: 3010 } });
+    assert.equal(server.state().walk.ended, false, 'Sending days must not end the walk');
+    await until(() => database.days.size === 2);
+    assert.deepEqual(Object.fromEntries(database.days), { [dateHere(1)]: 7000, [dateHere()]: 3040 });
+    // Just after midnight the phone has no count for the new day yet.
+    await phone.send({ ...walk, seq: 5, steps: 44 });
+    assert.deepEqual([server.state().walk.today, server.state().walk.day], [3040, dateHere()]);
+    await post('delete');
+    assert.deepEqual(await phone.send({ type: 'ping', seq: 6 }), { ack: 6 });
+  } finally {
+    phone.socket.destroy();
+    await server.stop();
+    await database.stop();
+    await rm(dir, { recursive: true });
+  }
+});
 
 test('only the page on this Mac can use it', async () => {
   const dir = await mkdtemp(path.join(os.tmpdir(), 'pocket-steps-'));

@@ -12,10 +12,20 @@ const PEOPLE = [
   ['Jo', null, 420, 1200, 3300, 12000],
 ];
 const PERIODS = ['today', 'yesterday', 'week', 'month'];
+// The first and last day of each. The week and month aren't over yet.
+const DAYS_AGO = { today: [0, 0], yesterday: [1, 1], week: [3, -3], month: [20, -8] };
+
+/** The date here, like "2026-12-27". */
+export const dateHere = (daysAgo = 0) => {
+  const date = new Date();
+  date.setDate(date.getDate() - daysAgo);
+  return new Intl.DateTimeFormat('en-CA').format(date);
+};
 
 export async function startPretendDatabase({ people = PEOPLE } = {}) {
   const requests = [];
-  const walks = new Map();
+  const days = new Map();
+  let live = null;
   const groups = [];
   let me = null;
   let refreshToken = null;
@@ -27,17 +37,18 @@ export async function startPretendDatabase({ people = PEOPLE } = {}) {
     return { access_token: randomUUID(), refresh_token: refreshToken, expires_in: 3600 };
   };
   const rows = (period, others) => {
-    const mine = [...walks.values()];
-    const steps = mine.reduce((sum, w) => sum + w.steps, 0);
-    const live = mine.findLast((w) => !w.ended_at)?.steps ?? null;
+    const mine = Object.fromEntries(PERIODS.map((p) => {
+      const first = dateHere(DAYS_AGO[p][0]);
+      const last = dateHere(p === 'today' ? 0 : 1); // only finished days count in the others
+      return [p, [...days].reduce((sum, [day, steps]) => sum + (day >= first && day <= last ? steps : 0), 0)];
+    }));
     const all = others.map(([nickname, now, ...counts]) => ({
       nickname, live: now, is_me: false, ...Object.fromEntries(PERIODS.map((p, i) => [p, counts[i]])),
     }));
-    all.push({ nickname: me?.nickname, live, is_me: true, today: steps, yesterday: 4100, week: 18200, month: 60400 });
+    all.push({ nickname: me?.nickname, live, is_me: true, ...mine });
     all.sort((a, b) => b[period] - a[period]);
     return all.map((row) => ({ place: 1 + all.filter((other) => other[period] > row[period]).length, ...row }));
   };
-  const date = (daysAgo) => new Date(Date.now() - daysAgo * 86_400_000).toISOString().slice(0, 10);
 
   const calls = {
     set_profile({ nickname, time_zone }) {
@@ -45,7 +56,10 @@ export async function startPretendDatabase({ people = PEOPLE } = {}) {
       me = { nickname, time_zone, is_global: me?.is_global ?? true };
     },
     set_global: ({ is_global }) => void (me.is_global = is_global),
-    save_walk: (walk) => void walks.set(walk.id, walk),
+    save_steps(news) {
+      for (const [day, steps] of Object.entries(news.days)) days.set(day, Math.max(days.get(day) ?? 0, steps));
+      live = news.live_steps;
+    },
     my_groups: () => groups,
     create_group({ name }) {
       const group = { group_id: randomUUID(), name, invite: randomUUID().replaceAll('-', '').slice(0, 24), people: 1 };
@@ -57,15 +71,16 @@ export async function startPretendDatabase({ people = PEOPLE } = {}) {
     },
     leave_group: ({ group_id }) => void groups.splice(groups.findIndex((g) => g.group_id === group_id), 1),
     board_dates: ({ period }) => {
-      const [first, last] = { today: [0, 0], yesterday: [1, 1], week: [3, -3], month: [20, -8] }[period];
-      return [{ first_day: date(first), last_day: date(last) }];
+      const [first, last] = DAYS_AGO[period].map(dateHere);
+      return [{ first_day: first, last_day: last }];
     },
     global_board: ({ period }) => rows(period, people).filter((row) => me.is_global || !row.is_me),
     group_board: ({ period }) => rows(period, []),
-    walking_now: () => people.filter(([, live]) => live !== null).length + [...walks.values()].filter((w) => !w.ended_at).length,
+    walking_now: () => people.filter(([, now]) => now !== null).length + (live === null ? 0 : 1),
     delete_me() {
       me = null;
-      walks.clear();
+      days.clear();
+      live = null;
       groups.length = 0;
     },
   };
@@ -93,7 +108,7 @@ export async function startPretendDatabase({ people = PEOPLE } = {}) {
   return {
     project: { url: `http://127.0.0.1:${server.address().port}`, key: 'pretend' },
     requests,
-    walks,
+    days,
     breakWith: (status) => (answerWith = status),
     stop() {
       server.closeAllConnections();
