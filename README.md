@@ -5,7 +5,7 @@ Shows your iPhone's live step count in a browser tab on any computer while the p
 - `ios/` is the iPhone app. It counts steps and sends them to the page.
 - `web/` is the website, https://stephum.com. Steps reach it over the internet, encrypted, and there's nothing to install on the computer.
 - `mac/` holds the page itself, and a small server that shows it on a Mac over your own Wi-Fi instead.
-- `demo/` is the page with pretend steps, at https://stephum.com/demo/.
+- `demo/` is the page with a pretend walk, history and leaderboard, at https://stephum.com/demo/.
 - `supabase/` holds the leaderboard's tables and rules.
 - `store/` holds everything for the App Store: the texts, the pictures and what to do in which order.
 
@@ -78,7 +78,7 @@ Open **History** on the page or in the iPhone app to see your steps and workouts
 
 ## The leaderboard
 
-Click **Leaderboard** on the page, pick a nickname and you're in. There's no email or password. Everyone is on one global board, and you can also make groups and send friends the invite code. They need the iPhone app and the website or a Mac of their own.
+Click **Leaderboard** on the page, pick a nickname and you're in. There's no email or password. Everyone is on one global board, and you can also make groups and send friends the invite. They can enter its code while joining, or later in **Groups and settings**. They need the iPhone app and the website or a Mac of their own.
 
 - **Live** is the walk someone is on now, updated about every 10 seconds.
 - **Every other column counts whole days**, not only walks. The totals come from the iPhone's motion sensor, and from Health if you allow it.

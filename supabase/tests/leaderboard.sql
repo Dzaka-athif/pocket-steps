@@ -154,7 +154,7 @@ declare
   ann uuid := '00000000-0000-0000-0000-00000000000a';
   ben uuid := '00000000-0000-0000-0000-00000000000b';
   today date := (now() at time zone 'UTC')::date;
-  bad text;
+  bad text; crew uuid; code text;
 begin
   perform pg_temp.act_as(ben);
   foreach bad in array array['Fuck', 'xXfuckerXx', 'f u c k', 'f.u.c.k', 'Sh1t', 'B!tch', 'Admin', 'StepHum', 'step hum', 'StepHum Team', 'ＦＵＣＫ'] loop
@@ -166,14 +166,20 @@ begin
   end loop;
   perform pg_temp.fails($q$select public.create_group('Shit walkers')$q$, 'can''t be used');
   perform public.save_steps(jsonb_build_object(today, 500));
+  select group_id, invite into crew, code from public.create_group('Crew');
 
   perform pg_temp.act_as(ann);
   assert exists (select 1 from public.global_board() where nickname = 'Ben'), 'Ben isn''t on the board to begin with';
   perform pg_temp.fails($q$select public.hide_person('Ann')$q$, 'isn''t here');
   perform pg_temp.fails($q$select public.hide_person('Nobody at all')$q$, 'isn''t here');
   perform public.hide_person('ben');
+  perform public.join_group(code);
+  perform public.save_steps(jsonb_build_object(today, 100));
+  assert (select place from public.group_board(crew) where is_me) = 2, 'Ann isn''t second to begin with';
   perform public.hide_person('Ben'); -- twice is fine
   assert not exists (select 1 from public.global_board() where nickname = 'Ben'), 'Ben is hidden but still there';
+  assert not exists (select 1 from public.group_board(crew) where nickname = 'Ben'), 'Ben is hidden but still in the group';
+  assert (select place from public.group_board(crew) where is_me) = 2, 'Hiding Ben moved Ann up';
   assert public.hidden_count() = 1, 'Wrong number of hidden people';
   perform public.show_everyone();
   assert exists (select 1 from public.global_board() where nickname = 'Ben'), 'Ben didn''t come back';

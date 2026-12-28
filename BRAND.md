@@ -30,7 +30,7 @@ The system font (San Francisco), so there is nothing to license or load.
 
 ## Layout
 
-What the number is and whether it's live, then the count standing on the skyline, then the ground running to the edges. Time, pace and today's total sit at the bottom with "Options". The ground fades out completely before it reaches them. The page always fits the screen without scrolling. The horizon never jumps when the number gets longer. Options and other settings open as one panel at a time, on request.
+What the number is and whether it's live, then the count standing on the skyline, then the ground running to the edges. Time, pace and today's total sit at the bottom with "Options". The ground fades out completely before it reaches them. The page fits the screen without scrolling. Only a window that is both short and narrow, or zoomed in, scrolls, because squeezed text and bars would overlap. The horizon never jumps when the number gets longer. Options and other settings open as one panel at a time, on request.
 
 Walk, History and Leaderboard are three views of the same landscape, chosen at the top. Each has one big figure and one horizon. When you leave Walk, the live count moves up beside its name, in ember, so it's never out of view. Changing view glides the horizon to its new place while the hills sink and rise again. Changing again halfway carries on from there, never in a jump. The title, footer and menu never move.
 
@@ -76,7 +76,9 @@ Your place is the big figure, standing on the horizon. Beside it, a table: place
 - Every period counts whole days, never only walks. Mixing the two would make the places unfair.
 - Your own row is bold and says "(you)", never just a color.
 - Say who can see what before someone joins, not after.
-- "···" beside a name opens a small panel to hide or report them. It stays quiet, and a long name is cut short before the dots are.
+- A friend's invite can be entered while joining. The copied invite lists every step from getting the app to typing the code.
+- While another board loads, the old one fades back, so its numbers never pass for the new ones.
+- "···" beside a name opens a small panel next to it to hide or report them. Hiding someone never changes your place. It stays quiet, and a long name is cut short before the dots are.
 - Leaving and deleting ask once more, in the button itself.
 
 ## History
@@ -91,6 +93,7 @@ Day, week, month, 6 months and year, for Steps or Workouts. The bars stand on a 
 - The hills and the sunrise grow with the average you're looking at, so a strong month looks like one.
 - The bars are one blue, brighter the taller they are. Ember stays reserved for "Live".
 - One headline and at most three figures: total, best day, busiest hour. The best day opens. No trends, scores or advice.
+- With a finger on the page, the first tap reads a bar and the second opens it.
 - Every bar can be read in words, by keyboard and by screen readers.
 - Averages leave out today, because it isn't over, and say so.
 - Week and Month end with today at the right, so they're never almost empty on a Monday or the 1st.
@@ -109,18 +112,29 @@ No libraries. The landscape is about 11 KB compressed and should take under 2 ms
 - **Pairing:** the code is always blue on off-white, because phones read dark on light.
 - The tab title carries the state, since the page often sits behind other windows.
 - Say what happened and what to do next.
+- A message sits beside what it's about, stays until that changes, and moves nothing. The background refresh never clears it. After a mistake the keyboard goes back to the field.
+- **This computer offline:** say so at once. Don't send someone to the phone in their pocket.
+- **Home page on a phone:** say what StepHum is and to open it on a computer. The code comes second, since they're holding the phone that would scan it.
+- The page is in English, so its dates and numbers are too, in the order and with the separators used where the person lives.
+- Blue text needs plain night behind it. On the glowing horizon, use ink with a blue underline.
 
 ## Pages to read
 
-Privacy and help use the same night, ink and type, in one narrow column without the landscape. Plain sentences and short sections, with the answer first.
+Privacy and help use the same night, ink and type, in one narrow column without the landscape. Plain sentences and short sections, with the answer first. A missing page looks the same and leads back.
+
+## The demo
+
+The real page with a pretend walk, year and leaderboard. It always says it's pretend, at every size, with a link to the real one.
 
 ## The app icon
 
 The landscape at its simplest: four lines, orange on the peaks, blue in the valleys, a warm light behind. It has a darker version and a gray one for iOS to tint.
 
+Four lines turn to mud in a browser tab, so the tab has the same hills with two bold lines: ember peak, icy slopes, blue sky. When the signal is lost, the sky turns gray and the line breaks. Saved to a home screen, the page uses the real app icon. Change them together.
+
 ## Where it lives
 
-Mac, in `mac/public/`: `page.css` (colors, type, layout, sky), `landscape.js` (the hills, light and touch), `ground.js` (how the ground moves), `digits.js` (the rolling number), `float.js` (the small window), `views.js` (which view is open), `board.js` (the leaderboard), `history.js` (History), `periods.js` (its sums and words), `page.js` (states), `qr.js` (the pairing code), `grain.svg`, `icon.svg` and `icon-lost.svg`. The website uses the same files, with its own words in `web/source.js`, and its privacy and help pages in `web/pages/`. The app icon is drawn by `store/icon.py`.
+Mac, in `mac/public/`: `page.css` (colors, type, layout, sky), `landscape.js` (the hills, light and touch), `ground.js` (how the ground moves), `digits.js` (the rolling number), `float.js` (the small window), `views.js` (which view is open), `board.js` (the leaderboard), `history.js` (History), `periods.js` (its sums and words), `page.js` (states), `qr.js` (the pairing code), `locale.js` (how dates and numbers are written), `grain.svg`, `icon.svg` and `icon-lost.svg`. The website uses the same files, with its own words in `web/source.js`, and its privacy, help and missing pages, home screen icon and link picture in `web/pages/`. The demo's words and pretend data are in `demo/source.js` and `mac/pretend.mjs`. The app icon is drawn by `store/icon.py`.
 
 iPhone, in `ios/PocketSteps/`: `Theme.swift` (colors), `WalkScreen.swift` (layout and states), `HistoryScreen.swift` (History), `Period.swift` (its sums and words), `Sky.swift` (the light), `Landscape.swift` (the hills and touch), `Ground.swift` (how the ground moves), `LandscapeRenderer.swift` (drawing) and `LandscapeView.swift` (fingers and resting). The numbers in them match the web versions, so change both together.
 
