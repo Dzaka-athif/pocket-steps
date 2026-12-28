@@ -223,6 +223,10 @@ export function openLine({ project, onChange = () => {}, Socket = globalThis.Web
       retryAt = 0;
       this.tick();
     },
+    /** The computer went offline, which the connection may take a minute to notice. */
+    cut() {
+      if (socket) drop();
+    },
     /** `hear` gets each sealed message, and `onJoin` runs every time the channel is ready. */
     listen(name, hear, onJoin) {
       channels.set(name, { hear, onJoin, isJoined: false, joinedBy: null, askedAt: now() });

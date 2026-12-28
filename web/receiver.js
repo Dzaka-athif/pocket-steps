@@ -275,6 +275,13 @@ export async function openReceiver({ project, store, onState, onUp, onDown, tell
       if (link) publish();
       else await showCode();
     }),
+    /** This computer went offline, so don't blame the iPhone. */
+    offline() {
+      line.cut();
+      if (saysDown || (!link && !code)) return;
+      saysDown = true;
+      onDown();
+    },
     /** Someone is looking again, or this computer is back online. */
     hurry() {
       line.hurry();

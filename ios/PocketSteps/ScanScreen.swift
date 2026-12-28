@@ -16,11 +16,11 @@ struct ScanScreen: View {
             switch camera.state {
             case .starting, .running: finder
             case .denied:
-                trouble("StepHum can't use the camera", "Turn on Camera for StepHum in Settings, then scan again.") {
+                trouble("StepHum can’t use the camera", "Turn on Camera for StepHum in Settings, then scan again.") {
                     if let settings = URL(string: UIApplication.openSettingsURLString) { openURL(settings) }
                 }
             case .missing:
-                trouble("The camera isn't available", "Close other apps that use it, then try again.")
+                trouble("The camera isn’t available", "Close other apps that use it, then try again.")
             }
         }
         .ignoresSafeArea()
@@ -83,7 +83,7 @@ struct ScanScreen: View {
         case nil: "Scan the code on your computer"
         case .pairing: "Got it"
         case .newer: "This app is too old for that code"
-        case .other: "That's not a StepHum code"
+        case .other: "That’s not a StepHum code"
         }
     }
 

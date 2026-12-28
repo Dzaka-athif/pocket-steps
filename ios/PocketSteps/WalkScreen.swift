@@ -22,6 +22,8 @@ struct WalkScreen: View {
     let pace: Double
     let viewer: Viewer
     let walkProblem: String?
+    /// Opens Settings, when that's where the walk's problem is.
+    let fixWalk: (() -> Void)?
     let pairingProblem: String?
     let toggleWalk: () -> Void
     /// Missing when there's nothing to disconnect.
@@ -67,7 +69,7 @@ struct WalkScreen: View {
                         .accessibilityAddTraits(.isHeader)
                     Text(needsPairing
                         ? "Open \(Site.shared.address) there, then scan the code it shows."
-                        : isPretend ? "This device can't count steps. An iPhone can." : "If you lock it first, iOS pauses the app.")
+                        : isPretend ? "This device can’t count steps. An iPhone can." : "If you lock it first, iOS pauses the app.")
                         .font(.title3)
                         .foregroundStyle(Theme.quiet)
                         .fixedSize(horizontal: false, vertical: true)
@@ -92,7 +94,7 @@ struct WalkScreen: View {
                         .accessibilityLabel("\(steps) \(isPretend ? "pretend steps" : "steps") \(isWalking ? "this walk" : "in your last walk")")
                 }
             }
-            .padding(.top, startedAt == nil ? 20 : 0)
+            .padding(.top, startedAt == nil ? 20 : 6)
             .padding(.bottom, startedAt == nil ? 32 : 0)
             .allowsHitTesting(false)
 
@@ -102,18 +104,10 @@ struct WalkScreen: View {
                 .allowsHitTesting(false)
 
             VStack(alignment: .leading, spacing: 20) {
-                ForEach([walkProblem, pairingProblem ?? viewerProblem].compactMap { $0 }, id: \.self) { problem in
-                    Text(problem)
-                        .font(.callout)
-                        .foregroundStyle(Theme.night)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .padding(14)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(Theme.ink, in: .rect(cornerRadius: 12))
-                }
-                if startedAt != nil { stats }
+                if let walkProblem { box(walkProblem, fix: fixWalk) }
+                if let problem = pairingProblem ?? viewerProblem { box(problem) }
+                if startedAt != nil { stats.allowsHitTesting(false) }
             }
-            .allowsHitTesting(false)
 
             VStack(spacing: 12) {
                 if needsPairing {
@@ -212,6 +206,30 @@ struct WalkScreen: View {
         }
         .font(.subheadline)
         .frame(minHeight: 44)
+    }
+
+    /// Something that went wrong, and the way to fix it.
+    private func box(_ problem: String, fix: (() -> Void)? = nil) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(problem).fixedSize(horizontal: false, vertical: true)
+            if let fix {
+                Button(action: fix) {
+                    Text("Open Settings")
+                        .fontWeight(.semibold)
+                        .foregroundStyle(Theme.ink)
+                        .padding(.horizontal, 20)
+                        .frame(minHeight: 44)
+                        .background(Theme.night, in: .capsule)
+                        .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .font(.callout)
+        .foregroundStyle(Theme.night)
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Theme.ink, in: .rect(cornerRadius: 12))
     }
 
     private var stats: some View {

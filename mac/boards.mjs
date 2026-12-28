@@ -23,12 +23,14 @@ const OFFLINE = 'Couldn’t reach the leaderboard. Check your internet connectio
 
 /**
  * `store` keeps the account: load() and save(account), where null means forget it.
- * `alone` runs something while no other tab does, and `every` repeats something.
+ * `alone` runs something while no other tab does, and `every` repeats something. `ask` is
+ * fetch, or something that answers like it.
  */
 export async function openBoards({
   store,
   alone = (run) => run(),
   every = repeat,
+  ask = (...request) => fetch(...request),
   project = PROJECT,
   sendEvery = SEND_EVERY_MS,
   timeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone,
@@ -69,7 +71,7 @@ export async function openBoards({
   const isPaused = () => Boolean(account?.owner && owner && account.owner !== owner);
 
   const request = async (route, { body, token, method = 'POST' } = {}) => {
-    const response = await fetch(project.url + route, {
+    const response = await ask(project.url + route, {
       method,
       headers: { apikey: project.key, 'content-type': 'application/json', ...(token && { authorization: `Bearer ${token}` }) },
       body: body && JSON.stringify(body),

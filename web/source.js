@@ -10,6 +10,8 @@ export const words = {
   lostHelp: 'Check this computer’s internet. Your iPhone keeps counting, and the steps catch up.',
   scanHelp: 'Open the StepHum app, tap the scan button and point it here.',
   openHelp: 'It connects by itself when it’s online.',
+  phoneTitle: `Open ${location.host} on your computer`,
+  phoneHelp: 'It shows a code to scan with the StepHum app. Then your computer shows your steps live, while your iPhone counts them in your pocket.',
   privacy: 'Encrypted between your iPhone and this browser, so our server can’t read it. Your history stays on your iPhone and this computer.',
   getIt: location.origin,
   hasPages: true, // privacy and help
@@ -43,6 +45,7 @@ async function start(handlers) {
   });
   tabs.onmessage = ({ data }) => receiver.reload(data);
   addEventListener('online', () => receiver.hurry());
+  addEventListener('offline', () => receiver.offline());
   document.addEventListener('visibilitychange', () => document.hidden || receiver.hurry());
   const worker = new Worker(new URL('./tick.js', import.meta.url));
   worker.onmessage = () => receiver.tick();

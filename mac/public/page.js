@@ -18,6 +18,7 @@ let phoneSeen = false;
 let isReplacing = false; // showing a code for a different iPhone
 let hasNewCode = false; // the code for it has arrived
 let shownLink = null;
+let wantsCode = false; // on a phone, which usually isn't where to watch
 let previous = null; // what the last message said, to notice changes
 
 const main = createLandscape($('land'), { space: $('space'), number: $('count'), footer: $('footer'), onArrive: flash });
@@ -110,12 +111,19 @@ function showCode(link) {
   $('code').firstElementChild.setAttribute('d', qrPath(rows));
 }
 
+// Nobody can scan a code with the phone that shows it.
+const onPhone = matchMedia('(max-width: 40rem) and (pointer: coarse)');
+
 function renderWaiting(isPairing) {
+  const isOnPhone = isPairing && !isReplacing && !wantsCode && Boolean(place.phoneTitle) && onPhone.matches;
   land.setPace(0);
   if (!state.walk) land.setSteps(0);
   phoneSeen ||= state.phoneConnected;
   let title, help;
-  if (isPairing) {
+  if (isOnPhone) {
+    title = place.phoneTitle;
+    help = place.phoneHelp;
+  } else if (isPairing) {
     title = 'Scan this with your iPhone';
     help = isReplacing ? `${place.scanHelp} This replaces any iPhone paired before.` : place.scanHelp;
   } else if (state.phoneConnected) {
@@ -135,8 +143,11 @@ function renderWaiting(isPairing) {
   const wasHidden = $('cancel').hidden;
   $('cancel').hidden = !isReplacing;
   $('see-demo').hidden = !hasDemo || !isPairing || isReplacing;
+  set('see-demo', isOnPhone ? 'See a pretend walk' : 'No iPhone here? See a pretend walk');
+  $('see-demo').classList.toggle('main', isOnPhone);
+  $('code-anyway').hidden = !isOnPhone;
   if (isReplacing && wasHidden) $('cancel').focus();
-  showCode(isPairing ? state.pairingLink : null);
+  showCode(isPairing && !isOnPhone ? state.pairingLink : null);
   small?.show({ number: '', words: isPairing ? 'Pair your iPhone in the StepHum tab' : title });
   announce(`${title} · StepHum`, title);
 }
@@ -303,6 +314,10 @@ async function showNewCode() {
   render();
 }
 $('pair').addEventListener('click', showNewCode);
+$('code-anyway').addEventListener('click', () => {
+  wantsCode = true;
+  render();
+});
 $('show-code').addEventListener('click', showNewCode);
 $('cancel').addEventListener('click', () => {
   cancelPairing();

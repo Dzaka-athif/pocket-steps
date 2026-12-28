@@ -147,7 +147,7 @@ final class WalkTracker: NSObject {
                 guard let self else { return }
                 web.cancelPairing()
                 pairingPage = nil
-                say("The page didn't answer. Check that this iPhone is online and the page still shows a code, then scan it again.")
+                say("The page didn’t answer. Check that this iPhone is online and the page still shows a code, then scan it again.")
             }
         }
     }
@@ -157,9 +157,12 @@ final class WalkTracker: NSObject {
         pairingPage = nil
         pairingProblem = page.save()
             ? nil
-            : "Connected, but this iPhone couldn't save the pairing. You'll need to scan the code again next time."
+            : "Connected, but this iPhone couldn’t save the pairing. You’ll need to scan the code again next time."
         sendUpdate()
     }
+
+    /// The problem is a switch in this app's settings.
+    var isMotionOff: Bool { walkProblem != nil && CMPedometer.authorizationStatus() == .denied }
 
     func forgetPage() {
         pairingPage?.cancel()
@@ -183,7 +186,7 @@ final class WalkTracker: NSObject {
                 guard !Task.isCancelled else { return }
             }
             guard let self else { return }
-            var reason = "Couldn't reach \(code.mac.name). Check that both are on the same Wi-Fi, then scan the code again."
+            var reason = "Couldn’t reach \(code.mac.name). Check that both are on the same Wi-Fi, then scan the code again."
             if case .failed(let cause) = self.macStatus { reason = cause }
             self.pairingFailed(reason)
         }
@@ -208,7 +211,7 @@ final class WalkTracker: NSObject {
         PairedMacStore.pending.delete()
         pairingProblem = PairedMacStore.paired.save(mac)
             ? nil
-            : "Connected, but this iPhone couldn't save the pairing. You'll need to scan the code again next time."
+            : "Connected, but this iPhone couldn’t save the pairing. You’ll need to scan the code again next time."
     }
 
     private func macChanged(to status: MacLink.Status) {
@@ -228,7 +231,7 @@ final class WalkTracker: NSObject {
             } else if unconfirmedMac != nil {
                 unconfirmedMac = nil
                 PairedMacStore.pending.delete()
-                pairingFailed("Pairing didn't finish. Scan the code on your Mac.")
+                pairingFailed("Pairing didn’t finish. Scan the code on your Mac.")
             } else {
                 _ = tryPendingMac()
             }
@@ -338,7 +341,7 @@ final class WalkTracker: NSObject {
                 guard let self, self.isWalking, self.walkID == walk else { return }
                 if failed {
                     self.walkProblem = CMPedometer.authorizationStatus() == .denied
-                        ? "StepHum can't read your steps. In Settings, open StepHum and turn on Motion & Fitness."
+                        ? "StepHum can’t read your steps. Turn on Motion & Fitness for it in Settings, then start again."
                         : "Your iPhone stopped counting steps. End this walk and start a new one."
                 } else if let count {
                     if count > self.steps { self.lastNewSteps = Date() }
@@ -453,7 +456,7 @@ final class WalkTracker: NSObject {
     private func startWorkout(at start: Date) async {
         let foregroundOnly = "Steps will only update while this app is open. "
         guard HKHealthStore.isHealthDataAvailable() else {
-            walkProblem = foregroundOnly + "Workouts aren't available on this device."
+            walkProblem = foregroundOnly + "Workouts aren’t available on this device."
             return
         }
         do {

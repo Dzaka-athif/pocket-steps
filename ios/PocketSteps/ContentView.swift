@@ -3,6 +3,7 @@ import SwiftUI
 struct ContentView: View {
     let tracker: WalkTracker
     @Environment(\.scenePhase) private var phase
+    @Environment(\.openURL) private var openURL
     @State private var pairing: Pairing?
     @State private var isAsking = false
     @State private var isUnreadable = false
@@ -48,10 +49,10 @@ struct ContentView: View {
         } message: {
             Text("To connect again, scan the code on the page.")
         }
-        .alert("That code didn't work", isPresented: $isUnreadable) {
+        .alert("That code didn’t work", isPresented: $isUnreadable) {
             Button("OK") {}
         } message: {
-            Text("Scan the code on the StepHum page on your computer. If it's the right one, update this app.")
+            Text("Scan the code on the StepHum page on your computer. If it’s the right one, update this app.")
         }
     }
 
@@ -62,6 +63,10 @@ struct ContentView: View {
             allowHealth: tracker.canAskHealth ? { Task { await tracker.allowHealth() } } : nil,
             close: { withAnimation(.easeOut(duration: 0.3)) { showsHistory = false } }
         )
+    }
+
+    private func openSettings() {
+        if let settings = URL(string: UIApplication.openSettingsURLString) { openURL(settings) }
     }
 
     private var walk: some View {
@@ -75,6 +80,7 @@ struct ContentView: View {
             pace: tracker.pace,
             viewer: tracker.viewer,
             walkProblem: tracker.walkProblem,
+            fixWalk: tracker.isMotionOff ? openSettings : nil,
             pairingProblem: tracker.pairingProblem,
             toggleWalk: {
                 if tracker.isWalking {

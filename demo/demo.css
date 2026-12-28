@@ -2,10 +2,15 @@
 .note { margin-inline-start: 0.5rem; color: var(--quiet); }
 a.note { color: var(--blue); text-decoration: none; pointer-events: auto; }
 a.note:hover { text-decoration: underline; }
-/* There is no iPhone to pair with here. */
-#pair { display: none; }
+/* There is no iPhone to pair with here, and no friends to invite. */
+#pair, #groups, #invite-friends { display: none; }
+body:not([data-view=walk]) .skip { display: none; }
 /* The label must stay, even where the real page drops its name to save room. */
-@media (max-height: 32rem) { header { display: block; } }
+@media (max-width: 40rem), (max-height: 32rem) {
+  header { flex-wrap: wrap; height: auto; }
+  header p { display: block; }
+}
+@media (max-width: 40rem) { header p { width: 100%; font-size: 0.875rem; white-space: nowrap; } }
 /* Lets people see a long walk without walking it. */
 .skip { display: flex; align-items: center; gap: 0.25rem; color: var(--quiet); font-size: 0.875rem; }
 footer .skip button { min-height: 2.75rem; margin: 0; padding: 0 0.625rem; color: var(--ink); }
