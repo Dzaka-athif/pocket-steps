@@ -238,7 +238,39 @@ const open = (answer) => {
   group = answer.group;
 };
 
+// An invite: from a friend's link, or pasted. It's kept while the iPhone is being paired.
+const codeIn = (text) => text.toLowerCase().match(/(?<![0-9a-z])[0-9a-f]{24}(?![0-9a-z])/g)?.at(-1) ?? '';
+let invited = codeIn(location.hash);
+try {
+  if (invited) localStorage.setItem('invite', invited);
+  else invited = localStorage.getItem('invite') ?? '';
+} catch {}
+if (location.hash.startsWith('#invite')) history.replaceState(null, '', location.pathname);
+function keepInvite(code) {
+  invited = code;
+  $('invite-given').value = $('code-given').value = code;
+  if (code) $('invite-given').closest('details').open = true;
+  try {
+    code ? localStorage.setItem('invite', code) : localStorage.removeItem('invite');
+  } catch {}
+}
+if (invited) keepInvite(invited);
+/** A code typed as the nickname would be shown to everyone. */
+function takeCode(text) {
+  const code = codeIn(text);
+  if (!code) return false;
+  keepInvite(code);
+  $('nickname').value = '';
+  say('That’s your invite, so it’s in the box below. Pick a nickname here.');
+  $('nickname').focus();
+  return true;
+}
+$('nickname').addEventListener('paste', (event) => {
+  if (takeCode(event.clipboardData.getData('text'))) event.preventDefault();
+});
+
 onSubmit('join', async (form) => {
+  if (takeCode($('nickname').value)) return;
   const invite = $('invite-given').value.trim();
   if (!(await act(form, 'join', { nickname: $('nickname').value }))) {
     $('nickname').ariaInvalid = true;
@@ -246,7 +278,11 @@ onSubmit('join', async (form) => {
   }
   focusBoard();
   // They're on the board either way, so a wrong code is only worth a word.
-  if (invite && !(await act(form, 'join-group', { invite }, open))) say(`${$('board-problem').textContent} Try it again in Groups and settings.`);
+  if (!invite) return;
+  const isIn = await act(form, 'join-group', { invite }, open);
+  keepInvite('');
+  if (!isIn) $('code-given').value = invite;
+  if (!isIn) say(`${$('board-problem').textContent} Try it again in Groups and settings.`);
 });
 onSubmit('rename', async (form) => {
   if (await act(form, 'join', { nickname: $('rename-to').value })) flash('save-name', 'Saved', 2000);
@@ -259,6 +295,7 @@ onSubmit('make', async (form) => {
 });
 onSubmit('enter', async (form) => {
   if (!(await act(form, 'join-group', { invite: $('code-given').value }, open))) return;
+  keepInvite('');
   form.reset();
   $('board').hidePopover();
 });
@@ -338,11 +375,18 @@ confirmFirst('delete', 'Delete all your steps here for good? Press again', async
   if (isDone) focusBoard();
 });
 
+/** Already on the board, so only the group is left to join. */
+function offerInvite() {
+  if (!invited || !shown?.me || !isOpen() || !$('groups').checkVisibility()) return;
+  $('board').showPopover();
+  $('code-given').focus();
+}
+
 /** `grow` is told how many steps the hills should stand for. */
 export function startBoard(grow) {
   onGrow = grow;
   onView((view) => {
-    if (view === 'leaderboard') refresh();
+    if (view === 'leaderboard') refresh().then(offerInvite);
     else {
       $('groups').hidden = true;
       $('person').hidePopover();

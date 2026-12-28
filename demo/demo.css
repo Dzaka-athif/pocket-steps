@@ -7,11 +7,15 @@ a.note:hover { text-decoration: underline; }
 body:not([data-view=walk]) .skip { display: none; }
 /* The label must stay, even where the real page drops its name to save room. */
 @media (max-width: 40rem), (max-height: 32rem) {
-  header { flex-wrap: wrap; height: auto; }
-  header p { display: block; }
+  body:has(#walk) header { flex-wrap: wrap; height: auto; }
+  body header:has(nav:not([hidden])) p { display: block; }
 }
-@media (max-width: 40rem) { header p { width: 100%; font-size: 0.875rem; white-space: nowrap; } }
+@media (max-width: 40rem) {
+  body header:has(nav:not([hidden])) p { display: flex; flex-wrap: wrap; gap: 0 0.75rem; width: 100%; font-size: 0.875rem; }
+  header .note { margin: 0; white-space: nowrap; }
+}
 /* Lets people see a long walk without walking it. */
 .skip { display: flex; align-items: center; gap: 0.25rem; color: var(--quiet); font-size: 0.875rem; }
 footer .skip button { min-height: 2.75rem; margin: 0; padding: 0 0.625rem; color: var(--ink); }
 @media (max-width: 40rem) { .skip { order: -1; width: 100%; } .skip span { margin-inline-end: 0.25rem; } }
+@media (max-height: 32rem) { .skip { display: none; } }

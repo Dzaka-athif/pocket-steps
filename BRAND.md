@@ -76,7 +76,7 @@ Your place is the big figure, standing on the horizon. Beside it, a table: place
 - Every period counts whole days, never only walks. Mixing the two would make the places unfair.
 - Your own row is bold and says "(you)", never just a color.
 - Say who can see what before someone joins, not after.
-- A friend's invite can be entered while joining. The copied invite lists every step from getting the app to typing the code.
+- A friend's invite can be entered while joining. On the website, the invite is a link that carries the code, through pairing too. A code or a whole message pasted into the wrong box goes to the right one, and never becomes a nickname.
 - While another board loads, the old one fades back, so its numbers never pass for the new ones.
 - "···" beside a name opens a small panel next to it to hide or report them. Hiding someone never changes your place. It stays quiet, and a long name is cut short before the dots are.
 - Leaving and deleting ask once more, in the button itself.

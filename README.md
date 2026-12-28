@@ -78,7 +78,7 @@ Open **History** on the page or in the iPhone app to see your steps and workouts
 
 ## The leaderboard
 
-Click **Leaderboard** on the page, pick a nickname and you're in. There's no email or password. Everyone is on one global board, and you can also make groups and send friends the invite. They can enter its code while joining, or later in **Groups and settings**. They need the iPhone app and the website or a Mac of their own.
+Click **Leaderboard** on the page, pick a nickname and you're in. There's no email or password. Everyone is on one global board, and you can also make groups and send friends the invite. On the website it's a link that fills in the code. It can also be pasted while joining, or later in **Groups and settings**. They need the iPhone app and the website or a Mac of their own.
 
 - **Live** is the walk someone is on now, updated about every 10 seconds.
 - **Every other column counts whole days**, not only walks. The totals come from the iPhone's motion sensor, and from Health if you allow it.

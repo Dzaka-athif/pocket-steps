@@ -115,11 +115,13 @@ test('refuses bad input before it leaves the Mac', () =>
     await assert.rejects(board.join(' \u200b '), /Pick a nickname/);
     await assert.rejects(board.join('x'.repeat(25)), /24 characters/);
     await assert.rejects(board.join({}), /Pick a nickname/);
+    await assert.rejects(board.join('0b1209e83bf546f5a25aa9e0'), /invite code/);
     assert.equal(database.requests.length, 0);
     await assert.rejects(board.join('sam'), /already has/);
     assert.deepEqual(await board.read(), { me: null });
     await board.join('Dza');
     await assert.rejects(board.joinGroup('../x'), /invite code/);
+    await assert.rejects(board.joinGroup(`${'a'.repeat(25)}`), /invite code/);
     await assert.rejects(board.read({ period: 'year' }), /doesn’t exist/);
   }));
 

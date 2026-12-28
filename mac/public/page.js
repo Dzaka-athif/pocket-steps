@@ -149,7 +149,8 @@ function renderWaiting(isPairing) {
   $('see-demo').hidden = !hasDemo || !isPairing || isReplacing;
   set('see-demo', isOnPhone ? 'See a pretend walk' : 'No iPhone here? See a pretend walk');
   $('see-demo').classList.toggle('main', isOnPhone);
-  $('code-anyway').hidden = !isOnPhone;
+  $('code-anyway').hidden = !isPairing || isReplacing || !place.phoneTitle || !onPhone.matches;
+  set('code-anyway', isOnPhone ? 'Show the code on this screen' : 'Hide the code');
   if (isReplacing && wasHidden) $('cancel').focus();
   showCode(isPairing && !isOnPhone ? state.pairingLink : null);
   small?.show({ number: '', words: isPairing ? 'Pair your iPhone in the StepHum tab' : title });
@@ -321,7 +322,7 @@ async function showNewCode() {
 }
 $('pair').addEventListener('click', showNewCode);
 $('code-anyway').addEventListener('click', () => {
-  wantsCode = true;
+  wantsCode = !wantsCode;
   render();
 });
 $('show-code').addEventListener('click', showNewCode);

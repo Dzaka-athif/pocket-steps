@@ -12,10 +12,10 @@ export const words = {
   scanHelp: 'Open the StepHum app, tap Scan the code and point it here.',
   openHelp: 'It connects by itself when it’s online.',
   getApp: 'The iPhone app is coming to the App Store.', // a link, once it's there
-  phoneTitle: `Open ${location.host} on your computer`,
-  phoneHelp: 'Your iPhone counts your steps in your pocket, and your computer shows them live. The page there has a code to scan with the StepHum app.',
+  phoneTitle: 'Your steps, live on your computer',
+  phoneHelp: `Your iPhone counts them in your pocket. To start, open ${location.host} on your computer and scan its code with the StepHum app.`,
   privacy: 'Encrypted between your iPhone and this browser, so our server can’t read it. Your history stays on your iPhone and this computer.',
-  invite: ({ name, invite }) => `Walk with me in “${name}” on StepHum.\n1. Get StepHum on your iPhone.\n2. On your computer, open ${location.host} and scan the code with the app.\n3. Open Leaderboard there and join with this invite code: ${invite}`,
+  invite: ({ name, invite }) => `Walk with me in “${name}” on StepHum.\n1. Get StepHum on your iPhone.\n2. On your computer, open ${location.origin}/#invite=${invite} and scan the code with the app.\n3. Open Leaderboard there, pick a nickname and choose Join.`,
   hasPages: true, // privacy and help
 };
 export const hasDemo = true;

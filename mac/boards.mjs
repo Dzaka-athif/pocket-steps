@@ -15,6 +15,8 @@ const SEND_EVERY_MS = 10_000;
 const TIMEOUT_MS = 10_000;
 const QUIET_MS = 30_000; // a phone that said nothing for this long isn't shown as walking
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+/** The code in an invite. People paste the whole message. */
+export const codeIn = (text) => (typeof text === 'string' ? text.toLowerCase().match(/(?<![0-9a-z])[0-9a-f]{24}(?![0-9a-z])/g)?.at(-1) ?? '' : '');
 const PERIODS = ['today', 'yesterday', 'week', 'month'];
 
 /** Something to tell the person, in words they can act on. */
@@ -87,7 +89,7 @@ export async function openBoards({
     if (response.ok) return answer;
     // P0001 marks the messages written for people, in the database rules.
     const isRefused = answer?.code === 'P0001';
-    const error = new Refusal(isRefused ? answer.message : 'The leaderboard isn’t working right now. Try again in a minute.');
+    const error = new Refusal(isRefused ? answer.message.replace(/[^.!?]$/, '$&.') : 'The leaderboard isn’t working right now. Try again in a minute.');
     error.status = response.status;
     error.isFinal = response.status >= 400 && response.status < 500 && ![401, 403, 408, 429].includes(response.status);
     if (!isRefused) log(`Leaderboard answered ${response.status}: ${answer?.message ?? answer?.msg ?? 'no reason given'}`);
@@ -200,6 +202,8 @@ export async function openBoards({
     /** Joins, or changes the nickname. */
     async join(name) {
       const nickname = clean(name, 24, 'Pick a nickname first.');
+      // Everyone would see it, and could join the group.
+      if (codeIn(nickname)) throw new Refusal('That’s an invite code. Pick a nickname.');
       if (!account) {
         await alone(async () => {
           // Another tab may have joined already.
@@ -248,8 +252,8 @@ export async function openBoards({
       return { group: made.group_id };
     },
     async joinGroup(invite) {
-      const code = typeof invite === 'string' ? invite.trim().toLowerCase() : '';
-      if (!/^[0-9a-f]{24}$/.test(code)) throw new Refusal('That invite code doesn’t look right. Copy all of it.');
+      const code = codeIn(invite);
+      if (!code) throw new Refusal('That invite code doesn’t look right. Copy all of it.');
       return { group: await call('join_group', { invite: code }) };
     },
     leaveGroup(group) {
