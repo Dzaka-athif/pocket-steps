@@ -83,7 +83,7 @@ Paste this under **App Review Information > Notes**. No sign-in is needed.
 >
 > On a device without a step counter, such as an iPad, the button says "Start a pretend walk". It uses made-up steps, so you can see the connection work without walking. These steps are marked as pretend and are never saved or put on the leaderboard.
 >
-> HealthKit: with permission, the app reads steps and workouts for the History screen. The walk runs as an HKWorkoutSession (background mode: workout processing), so it keeps counting during the walk while the phone is locked. The session ends with "End walk". Nothing is saved to Health.
+> HealthKit: with permission, the app reads steps and workouts for the History screen. The walk runs as an HKWorkoutSession, so it keeps counting during the walk while the phone is locked. The session ends with "End walk". Nothing is saved to Health.
 >
 > Data: steps are encrypted end to end between the iPhone and the user's own browser. The server passes the messages on and can't read them. The optional leaderboard is on the web page. Before joining, it says exactly what is sent (a nickname and daily step totals). Joining is the user's choice, and "Delete me from the leaderboard" deletes everything straight away.
 >
