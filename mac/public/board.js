@@ -218,7 +218,7 @@ for (const choice of document.querySelectorAll('[name=period]')) {
 }
 // A code alone means nothing to someone who has never seen the app.
 const invitation = ({ name, invite }) =>
-  `Walk with me in “${name}” on Pocket Steps. Get it from ${words.getIt}, then open Leaderboard, Groups and settings, and join with this code: ${invite}`;
+  `Walk with me in “${name}” on StepHum. Get it from ${words.getIt}, then open Leaderboard, Groups and settings, and join with this code: ${invite}`;
 for (const id of ['copy', 'copy-invite']) {
   const label = $(id).textContent;
   $(id).addEventListener('click', async () => {

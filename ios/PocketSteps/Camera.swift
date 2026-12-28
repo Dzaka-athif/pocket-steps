@@ -2,7 +2,7 @@
 import Observation
 import UIKit
 
-/// Looks for a Pocket Steps code through the back camera. Nothing is recorded.
+/// Looks for a StepHum code through the back camera. Nothing is recorded.
 @MainActor
 @Observable
 final class Camera: NSObject {

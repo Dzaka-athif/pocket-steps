@@ -1,4 +1,4 @@
-# Pocket Steps design
+# StepHum design
 
 Your number, standing over a landscape that moves when you do. For people on a walking pad who want to glance at their steps while they work. The count has to be in view whatever they have open.
 

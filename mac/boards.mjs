@@ -189,7 +189,7 @@ export async function openBoards({
       if (hasEnded) flush();
     },
 
-    /** The total for each day, which includes steps outside Pocket Steps. */
+    /** The total for each day, which includes steps outside StepHum. */
     addDays(totals) {
       addDays(totals);
       flush();

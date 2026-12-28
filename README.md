@@ -1,4 +1,4 @@
-# Pocket Steps
+# StepHum
 
 Shows your iPhone's live step count in a browser tab on any computer while the phone stays in your pocket.
 
@@ -26,7 +26,7 @@ With a free account the app stops opening after 7 days. Press Run in Xcode again
 ## Use the website
 
 1. Open https://pocket-steps.vercel.app on the computer. It shows a code.
-2. In the iPhone app, tap **Scan the code** and point it at the screen. You only do this once. (The iPhone's own Camera works too: tap **Pocket Steps**, then **Connect**.)
+2. In the iPhone app, tap **Scan the code** and point it at the screen. You only do this once. (The iPhone's own Camera works too: tap **StepHum**, then **Connect**.)
 3. Tap **Start walk** in the app, lock the phone and put it in your pocket. Always start the walk before locking: iOS pauses the app on lock unless a walk is running.
 
 They don't need to be on the same Wi-Fi. The iPhone works with one browser at a time, so to move to another computer, tap the scan button at the top of the app and scan the code there. To disconnect, open **Options** on the page and choose **Disconnect this iPhone**, or tap the words at the top of the iPhone app and choose **Disconnect the web page**. Both delete the history that the browser kept. If the page is closed, that happens when it's next open while the app is running.
@@ -35,15 +35,15 @@ The iPhone can be connected to the website and to a Mac at the same time. The re
 
 ## Pair your iPhone with your Mac (once)
 
-1. On the Mac, double-click `Start Pocket Steps.command`. The page shows a code.
+1. On the Mac, double-click `Start StepHum.command`. The page shows a code.
 2. In the iPhone app, tap the scan button and point it at the screen.
 
 After that they find each other by themselves. Each Mac works with one iPhone. To switch to another one, open **Options** on the page and choose **Pair an iPhone**. To disconnect, tap **Connected to** your Mac at the top of the iPhone app and choose **Forget this Mac**. You can't do that during a walk. Your Mac then shows a new code.
 
 ## Use it
 
-1. On the Mac, double-click `Start Pocket Steps.command`. It starts the server in a Terminal window, keeps the Mac awake and opens http://localhost:4747. Close the window to stop. (Or run `npm start` in the `mac` folder.) If macOS asks whether Node may accept incoming connections, choose Allow.
-2. Open Pocket Steps on the iPhone and allow what it asks for: Local Network to reach the Mac, Motion & Fitness to count steps, and Health to keep running while locked.
+1. On the Mac, double-click `Start StepHum.command`. It starts the server in a Terminal window, keeps the Mac awake and opens http://localhost:4747. Close the window to stop. (Or run `npm start` in the `mac` folder.) If macOS asks whether Node may accept incoming connections, choose Allow.
+2. Open StepHum on the iPhone and allow what it asks for: Local Network to reach the Mac, Motion & Fitness to count steps, and Health to keep running while locked.
 3. When it says "Connected to" your Mac, tap **Start walk**. Lock the phone and put it in your pocket. Always start the walk before locking: iOS pauses the app on lock unless a walk is running.
 
 4. To see your steps while you work, click **Keep on top** on the page. A small window floats over all your apps until you close it. It needs Chrome, Edge or Firefox, and the page has to stay open in a tab.
@@ -72,7 +72,7 @@ Open **History** on the page or in the iPhone app to see your steps and workouts
 - In the iPhone app, open **History** and tap **Allow steps and workouts from Health** once. Without it you only see the last 7 days, which is what the motion sensor remembers.
 - Week and Month end with today: the last 7 and 31 days. Earlier months are whole ones.
 - A day shows each hour, and longer periods show the average steps a day. Averages leave out today until it's over.
-- Workouts come from Health. Walks recorded with Pocket Steps are listed too. If a watch recorded the same walk, it's listed once. The Mac reads its walks from the logs in `mac/logs/`, and the iPhone keeps its own list, starting with this version.
+- Workouts come from Health. Walks recorded with StepHum are listed too. If a watch recorded the same walk, it's listed once. The Mac reads its walks from the logs in `mac/logs/`, and the iPhone keeps its own list, starting with this version.
 - iPhones keep Health locked while the phone is locked, so older days and workouts update when you open the app.
 - It stays on your iPhone and this Mac, in `~/Library/Application Support/Pocket Steps/history.json`. Nothing goes online unless you join the leaderboard, and then only your daily totals for this month and last month. Forgetting the Mac or pairing another iPhone deletes the file.
 

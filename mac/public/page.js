@@ -123,9 +123,9 @@ function renderWaiting(isPairing) {
     help = 'Then lock it and put it in your pocket. If you lock it first, iOS pauses the app.';
   } else if (phoneSeen) {
     title = 'Your iPhone disconnected before a walk started';
-    help = 'Open Pocket Steps, tap Start walk, then lock your phone.';
+    help = 'Open StepHum, tap Start walk, then lock your phone.';
   } else {
-    title = 'Open Pocket Steps on your iPhone';
+    title = 'Open StepHum on your iPhone';
     help = place.openHelp;
   }
   set('waiting-title', title);
@@ -137,8 +137,8 @@ function renderWaiting(isPairing) {
   $('see-demo').hidden = !hasDemo || !isPairing || isReplacing;
   if (isReplacing && wasHidden) $('cancel').focus();
   showCode(isPairing ? state.pairingLink : null);
-  small?.show({ number: '', words: isPairing ? 'Pair your iPhone in the Pocket Steps tab' : title });
-  announce(`${title} · Pocket Steps`, title);
+  small?.show({ number: '', words: isPairing ? 'Pair your iPhone in the StepHum tab' : title });
+  announce(`${title} · StepHum`, title);
 }
 
 function renderWalk(walk, now) {
@@ -173,7 +173,7 @@ function renderWalk(walk, now) {
   if (isLost && serverUp) {
     showProblem(
       'No word from your iPhone',
-      'Steps catch up when it reconnects. If this lasts, unlock it and open Pocket Steps.',
+      'Steps catch up when it reconnects. If this lasts, unlock it and open StepHum.',
       `for ${clock(silent)}`,
     );
   }
@@ -253,7 +253,7 @@ function render() {
   else if (state && serverUp) renderWaiting(isPairing);
   else if (state) {
     land.setPace(0);
-    announce(`${place.lost} · Pocket Steps`, place.lost, true);
+    announce(`${place.lost} · StepHum`, place.lost, true);
     small?.show({ number: '', words: place.lost, isStale: true });
   }
 }

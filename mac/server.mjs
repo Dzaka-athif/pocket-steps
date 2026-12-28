@@ -297,7 +297,7 @@ export async function startServer({
 
   let bonjour = null;
   if (advertise) {
-    const name = `Pocket Steps on ${macName}`;
+    const name = `StepHum on ${macName}`;
     const port = String(phoneServer.address().port);
     // Lets the phone pick the Mac it is paired with.
     const id = `id=${pairing.fingerprint.slice(0, 16)}`;
@@ -375,7 +375,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   } catch (error) {
     console.error(
       error.code === 'EADDRINUSE'
-        ? `Port ${error.port} is in use. Pocket Steps may already be running in another window.`
+        ? `Port ${error.port} is in use. StepHum may already be running in another window.`
         : error,
     );
     process.exit(1);

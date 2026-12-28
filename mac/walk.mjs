@@ -43,7 +43,7 @@ function parseHistory(m) {
   const days = Object.entries(m.days ?? {});
   const hours = Object.entries(m.hours ?? {}); // steps in each hour of a day
   const workouts = m.workouts ?? null; // the phone leaves them out when it can't read them
-  const walks = m.walks ?? []; // the ones counted by Pocket Steps
+  const walks = m.walks ?? []; // the ones counted by StepHum
   if (!isCount(m.seq) || days.length > MAX_DAYS || !days.every(([day, steps]) => isDay(day) && isCount(steps))) return null;
   if (hours.length > MAX_DAYS || !hours.every(([day, counts]) => isDay(day) && isDayOfHours(counts))) return null;
   if (workouts !== null && !(Array.isArray(workouts) && workouts.length <= MAX_WORKOUTS && workouts.every(isWorkout))) return null;

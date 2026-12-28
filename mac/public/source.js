@@ -7,8 +7,8 @@ const post = (path, body) => fetch(path, { method: 'POST', ...(body && { body: J
 /** How this page talks about where it runs. */
 export const words = {
   lost: 'Stopped on this Mac',
-  lostHelp: 'Double-click “Start Pocket Steps” on this Mac to reconnect.',
-  scanHelp: 'Open the Pocket Steps app, tap the scan button and point it here. Both need the same Wi‑Fi.',
+  lostHelp: 'Double-click “Start StepHum” on this Mac to reconnect.',
+  scanHelp: 'Open the StepHum app, tap the scan button and point it here. Both need the same Wi‑Fi.',
   openHelp: 'It connects by itself when it’s on the same Wi‑Fi as this Mac.',
   privacy: 'Encrypted, and only from the iPhone you paired. Your history stays on your iPhone and this Mac.',
   getIt: 'https://github.com/Dzaka-athif/pocket-steps',
@@ -35,7 +35,7 @@ export const readHistory = () => fetch('/history').then((response) => (response.
 
 /** Asks the leaderboard. Throws a message to show. */
 async function ask(response) {
-  if (!response) throw new Error('Pocket Steps has stopped on this Mac.');
+  if (!response) throw new Error('StepHum has stopped on this Mac.');
   const answer = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(answer.error ?? 'Something went wrong. Try again.');
   return answer;

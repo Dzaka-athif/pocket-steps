@@ -158,7 +158,7 @@ function stepsIn(history, { range, span, today, within }) {
     bars, stats,
     value, figure: number.format(value ?? 0), unit: range === 'day' ? 'steps' : leavesOutToday ? 'steps a day, up to yesterday' : 'steps a day',
     lines: linesFor(Math.max(...bars.map((bar) => bar.value ?? 0)), STEP_SIZES).map((at) => ({ at, name: number.format(at) })),
-    empty: !days.length ? 'No steps' : range === 'day' && !hours ? 'No hours for this day yet. They arrive when you open Pocket Steps on your iPhone.' : '',
+    empty: !days.length ? 'No steps' : range === 'day' && !hours ? 'No hours for this day yet. They arrive when you open StepHum on your iPhone.' : '',
     rows: [],
   };
 }

@@ -16,7 +16,7 @@ struct ScanScreen: View {
             switch camera.state {
             case .starting, .running: finder
             case .denied:
-                trouble("Pocket Steps can't use the camera", "Turn on Camera for Pocket Steps in Settings, then scan again.") {
+                trouble("StepHum can't use the camera", "Turn on Camera for StepHum in Settings, then scan again.") {
                     if let settings = URL(string: UIApplication.openSettingsURLString) { openURL(settings) }
                 }
             case .missing:
@@ -83,7 +83,7 @@ struct ScanScreen: View {
         case nil: "Scan the code on your computer"
         case .pairing: "Got it"
         case .newer: "This app is too old for that code"
-        case .other: "That's not a Pocket Steps code"
+        case .other: "That's not a StepHum code"
         }
     }
 
@@ -91,7 +91,7 @@ struct ScanScreen: View {
         switch camera.sighting {
         case nil: "Open \(Site.shared.address) there to see it."
         case .pairing: "Connecting…"
-        case .newer: "Update Pocket Steps, then scan it again."
+        case .newer: "Update StepHum, then scan it again."
         case .other: "Look for the one at \(Site.shared.address)."
         }
     }

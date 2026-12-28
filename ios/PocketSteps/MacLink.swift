@@ -315,7 +315,7 @@ final class MacLink: @unchecked Sendable {
     private func showSearching() {
         guard !isSignedIn else { return }
         onStatus(isSearchBlocked
-            ? .failed("Can't search your Wi-Fi. Allow Local Network for Pocket Steps in Settings.")
+            ? .failed("Can't search your Wi-Fi. Allow Local Network for StepHum in Settings.")
             : .searching)
     }
 

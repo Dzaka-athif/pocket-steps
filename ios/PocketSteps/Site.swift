@@ -55,7 +55,7 @@ final class Site {
     /// Opens the help page there, to tell our website from an address that isn't set up yet.
     private func isThere(_ address: String) async -> Bool {
         guard let data = await read(Self.request("https://\(address)/support/")) else { return false }
-        return String(decoding: data, as: UTF8.self).contains("Pocket Steps")
+        return String(decoding: data, as: UTF8.self).contains("StepHum")
     }
 
     private static func request(_ url: String) -> URLRequest {

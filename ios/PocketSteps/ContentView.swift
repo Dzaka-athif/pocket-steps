@@ -51,7 +51,7 @@ struct ContentView: View {
         .alert("That code didn't work", isPresented: $isUnreadable) {
             Button("OK") {}
         } message: {
-            Text("Scan the code on the Pocket Steps page on your computer. If it's the right one, update this app.")
+            Text("Scan the code on the StepHum page on your computer. If it's the right one, update this app.")
         }
     }
 

@@ -157,7 +157,7 @@ declare
   bad text;
 begin
   perform pg_temp.act_as(ben);
-  foreach bad in array array['Fuck', 'xXfuckerXx', 'f u c k', 'f.u.c.k', 'Sh1t', 'B!tch', 'Admin', 'Pocket Steps', 'ＦＵＣＫ'] loop
+  foreach bad in array array['Fuck', 'xXfuckerXx', 'f u c k', 'f.u.c.k', 'Sh1t', 'B!tch', 'Admin', 'StepHum', 'step hum', 'StepHum Team', 'ＦＵＣＫ'] loop
     perform pg_temp.fails(format('select public.set_profile(%L, %L)', bad, 'UTC'), 'can''t be used');
   end loop;
   -- Real names and words that only look like one.

@@ -1,11 +1,11 @@
-# Putting Pocket Steps on the App Store
+# Putting StepHum on the App Store
 
 Everything to paste into App Store Connect, and the order to do it in.
 
 ## Before the first upload
 
 1. Enroll in the Apple Developer Program.
-2. In Xcode, choose the paid team under **Signing & Capabilities**. The Release build has its permanent ID, `app.pocketsteps.ios`. The Debug build keeps the prototype's, so pressing Run never touches it. **Don't sign the Release build with a free account:** Apple may then refuse to give that ID to the paid one.
+2. In Xcode, choose the paid team under **Signing & Capabilities**. The Release build has its permanent ID, `app.stephum.ios`. The Debug build keeps the prototype's, so pressing Run never touches it. **Don't sign the Release build with a free account:** Apple may then refuse to give that ID to the paid one.
 3. In App Store Connect, make a new app with that ID. This is where the name is checked.
 4. In Xcode, choose **Any iOS Device**, then Product > Archive, then Distribute App.
 5. After the first release, raise `CURRENT_PROJECT_VERSION` for every upload and `MARKETING_VERSION` for every version people see.
@@ -16,9 +16,9 @@ The app looks up the website's address, so a new domain doesn't need a new versi
 
 ## Listing
 
-**Name** (30 characters at most). "Pocket Steps" itself is taken by a game.
+**Name** (30 characters at most). The extra words help people find it in search. Under the icon it only says StepHum.
 
-> Pocket Steps Live
+> StepHum: Live Step Counter
 
 **Subtitle** (30 at most)
 
@@ -30,7 +30,9 @@ The app looks up the website's address, so a new domain doesn't need a new versi
 
 **Keywords** (100 at most)
 
-> walking pad,treadmill,desk,pedometer,step counter,walk,live,web,browser,mac,health,office,standing
+> treadmill,desk,pedometer,walk,walking,tracker,web,browser,mac,health,office,standing,work,screen
+
+Words in the name count already, so they aren't repeated here. Leave out "walking pad": WalkingPad is a treadmill maker's trademark.
 
 **Promotional text** (170 at most)
 
@@ -38,9 +40,9 @@ The app looks up the website's address, so a new domain doesn't need a new versi
 
 **Description**
 
-> Pocket Steps shows your iPhone's live step count on your computer, while your phone stays in your pocket.
+> StepHum shows your iPhone's live step count on your computer, while your phone stays in your pocket.
 >
-> It's made for walking pads and treadmill desks. Open the Pocket Steps page on your computer, scan the code with the app, and start walking. There's nothing to install on the computer and no account to make.
+> It's made for walking pads and treadmill desks. Open the StepHum page on your computer, scan the code with the app, and start walking. There's nothing to install on the computer and no account to make.
 >
 > LIVE
 > • Your steps appear on your computer a few seconds after you take them, also while your phone is locked.
@@ -71,7 +73,7 @@ The app looks up the website's address, so a new domain doesn't need a new versi
 
 Paste this under **App Review Information > Notes**. No sign-in is needed.
 
-> Pocket Steps shows the iPhone's live step count on a computer. No account or demo login is needed.
+> StepHum shows the iPhone's live step count on a computer. No account or demo login is needed.
 >
 > To try it:
 > 1. On a computer, open https://pocket-steps.vercel.app. It shows a QR code.

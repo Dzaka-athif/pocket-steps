@@ -8,7 +8,7 @@ import { openStore } from './store.js';
 export const words = {
   lost: 'No connection',
   lostHelp: 'Check this computer’s internet. Your iPhone keeps counting, and the steps catch up.',
-  scanHelp: 'Open the Pocket Steps app, tap the scan button and point it here.',
+  scanHelp: 'Open the StepHum app, tap the scan button and point it here.',
   openHelp: 'It connects by itself when it’s online.',
   privacy: 'Encrypted between your iPhone and this browser, so our server can’t read it. Your history stays on your iPhone and this computer.',
   getIt: location.origin,

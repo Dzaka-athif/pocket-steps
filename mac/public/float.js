@@ -16,7 +16,7 @@ export async function openFloat({ isStill, onClose }) {
   styles.replaceSync([...document.styleSheets].flatMap((sheet) => [...sheet.cssRules]).map((rule) => rule.cssText).join('\n'));
   page.adoptedStyleSheets = [styles];
   page.documentElement.lang = document.documentElement.lang;
-  page.title = 'Pocket Steps';
+  page.title = 'StepHum';
   page.body.className = 'float';
 
   const add = (tag, name, parent = page.body) => {

@@ -39,7 +39,7 @@ export function recentDays(saved) {
   return since(dateOf(new Date(now.getFullYear(), now.getMonth() - 1, 1)), saved.days);
 }
 
-/** Everything to show. `current` is the walk on the page, and `walks` the ones counted by Pocket Steps. */
+/** Everything to show. `current` is the walk on the page, and `walks` the ones counted by StepHum. */
 export function wholeYear(saved, current, walks) {
   const days = { ...saved.days };
   const hours = { ...saved.hours };

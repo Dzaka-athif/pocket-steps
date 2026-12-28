@@ -338,7 +338,7 @@ final class WalkTracker: NSObject {
                 guard let self, self.isWalking, self.walkID == walk else { return }
                 if failed {
                     self.walkProblem = CMPedometer.authorizationStatus() == .denied
-                        ? "Pocket Steps can't read your steps. In Settings, open Pocket Steps and turn on Motion & Fitness."
+                        ? "StepHum can't read your steps. In Settings, open StepHum and turn on Motion & Fitness."
                         : "Your iPhone stopped counting steps. End this walk and start a new one."
                 } else if let count {
                     if count > self.steps { self.lastNewSteps = Date() }
@@ -460,7 +460,7 @@ final class WalkTracker: NSObject {
             try await health.requestAuthorization(toShare: [HKObjectType.workoutType()], read: [])
             guard isWalking, startedAt == start else { return }
             guard health.authorizationStatus(for: HKObjectType.workoutType()) == .sharingAuthorized else {
-                walkProblem = foregroundOnly + "To fix this, open Health, tap your picture, then Apps, and let Pocket Steps save workouts."
+                walkProblem = foregroundOnly + "To fix this, open Health, tap your picture, then Apps, and let StepHum save workouts."
                 return
             }
             let configuration = HKWorkoutConfiguration()

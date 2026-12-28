@@ -35,7 +35,7 @@ const swap = (from, to) => {
   if (html.split(from).length !== 2) throw new Error(`Expected this once in index.html: ${from}`);
   html = html.replace(from, to);
 };
-swap('<p>Pocket Steps</p>', '<p>Pocket Steps <span class="note">Demo with pretend steps</span> <a class="note" href="../">Use the real one</a></p>');
+swap('<p>StepHum</p>', '<p>StepHum <span class="note">Demo with pretend steps</span> <a class="note" href="../">Use the real one</a></p>');
 swap('</dl>\n  <p class="links"', `</dl>
   <div class="skip" role="group" aria-label="Skip ahead in the demo">
     <span>Skip to</span>
