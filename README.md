@@ -3,9 +3,9 @@
 Shows your iPhone's live step count in a browser tab on any computer while the phone stays in your pocket.
 
 - `ios/` is the iPhone app. It counts steps and sends them to the page.
-- `web/` is the website, https://pocket-steps.vercel.app. Steps reach it over the internet, encrypted, and there's nothing to install on the computer.
+- `web/` is the website, https://stephum.com. Steps reach it over the internet, encrypted, and there's nothing to install on the computer.
 - `mac/` holds the page itself, and a small server that shows it on a Mac over your own Wi-Fi instead.
-- `demo/` is the page with pretend steps, at https://pocket-steps.vercel.app/demo/.
+- `demo/` is the page with pretend steps, at https://stephum.com/demo/.
 - `supabase/` holds the leaderboard's tables and rules.
 - `store/` holds everything for the App Store: the texts, the pictures and what to do in which order.
 
@@ -25,7 +25,7 @@ With a free account the app stops opening after 7 days. Press Run in Xcode again
 
 ## Use the website
 
-1. Open https://pocket-steps.vercel.app on the computer. It shows a code.
+1. Open https://stephum.com on the computer. It shows a code.
 2. In the iPhone app, tap **Scan the code** and point it at the screen. You only do this once. (The iPhone's own Camera works too: tap **StepHum**, then **Connect**.)
 3. Tap **Start walk** in the app, lock the phone and put it in your pocket. Always start the walk before locking: iOS pauses the app on lock unless a walk is running.
 

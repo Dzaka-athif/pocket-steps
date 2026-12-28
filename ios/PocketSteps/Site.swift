@@ -10,7 +10,7 @@ import Observation
 @Observable
 final class Site {
     static let shared = Site()
-    nonisolated static let builtIn = "pocket-steps.vercel.app"
+    nonisolated static let builtIn = "stephum.com"
 
     private(set) var address: String
     var help: URL { URL(string: "https://\(address)/support/")! }

@@ -63,9 +63,9 @@ Words in the name count already, so they aren't repeated here. Leave out "walkin
 >
 > Needs an iPhone on iOS 26 or later, and a computer with a web browser. The app reads steps from Motion & Fitness, and steps and workouts from Apple Health with your permission. It runs your walk as a workout so it can keep counting while locked, but saves nothing to Health. Step counts come from your iPhone and are not a medical measurement.
 
-**Support URL:** https://pocket-steps.vercel.app/support/
+**Support URL:** https://stephum.com/support/
 
-**Privacy policy URL:** https://pocket-steps.vercel.app/privacy/
+**Privacy policy URL:** https://stephum.com/privacy/
 
 **Screenshots:** `screenshots/1.png` to `4.png`, for the iPhone with a medium display (1206 × 2622). The steps in them are made up.
 
@@ -76,7 +76,7 @@ Paste this under **App Review Information > Notes**. No sign-in is needed.
 > StepHum shows the iPhone's live step count on a computer. No account or demo login is needed.
 >
 > To try it:
-> 1. On a computer, open https://pocket-steps.vercel.app. It shows a QR code.
+> 1. On a computer, open https://stephum.com. It shows a QR code.
 > 2. In the app, tap "Scan the code" and point the camera at the screen. The page changes to "Tap Start walk on your iPhone".
 > 3. Tap "Start walk", allow what it asks for, and walk about 20 steps with the phone. The count appears on the computer. iOS delivers steps in batches, so allow about 10 seconds for the first ones.
 > 4. Lock the phone and keep walking. The computer keeps counting.
