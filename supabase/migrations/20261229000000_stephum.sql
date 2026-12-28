@@ -28,3 +28,6 @@ begin
   end loop;
   return false;
 end $$;
+
+-- The website's address. The app moves there by itself.
+update public.website set address = 'stephum.com';
