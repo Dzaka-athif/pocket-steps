@@ -21,6 +21,7 @@ let tops = null; // how tall they were, so the next ones can grow from there
 let trail = []; // the periods this one was opened from: { name, range, day }
 let isPushed = false; // the browser's Back leads to the last of them
 let still = null; // where the pointer was when a bar was opened
+let isTouch = false; // a finger can't point, so its first tap reads a bar and the second opens it
 let isQuiet = false; // the page is moving the focus, not a person
 let onGrow = () => {};
 
@@ -293,6 +294,7 @@ $('later').addEventListener('click', () => go({ day: step(range, day ?? dateOf(D
 
 const columnOf = (target) => [...$('bars').children].indexOf(target.closest?.('.column'));
 function read(event) {
+  if (event.pointerType === 'touch') return;
   // After opening a bar, another one is under the pointer. Nobody asked for that one yet.
   if (still && Math.hypot(event.clientX - still.x, event.clientY - still.y) < 8) return;
   still = null;
@@ -302,15 +304,20 @@ function read(event) {
 }
 $('bars').addEventListener('pointerover', read);
 $('bars').addEventListener('pointermove', read);
-$('bars').addEventListener('pointerleave', () => pick(null));
+$('bars').addEventListener('pointerleave', (event) => event.pointerType === 'touch' || pick(null));
+document.addEventListener('pointerdown', (event) => {
+  isTouch = event.pointerType === 'touch';
+  if (isTouch && period && !event.target.closest?.('#bars')) pick(null);
+});
 $('bars').addEventListener('focusin', (event) => {
   if (!isQuiet && event.target.matches(':focus-visible')) pick(columnOf(event.target));
 });
 $('bars').addEventListener('focusout', () => pick(null));
 $('bars').addEventListener('click', (event) => {
   const bar = period?.bars[columnOf(event.target)];
-  if (!bar?.into || bar.value === null) return;
   const hadKeyboard = event.detail === 0;
+  if (isTouch && !hadKeyboard && period && picked !== columnOf(event.target)) return pick(bar?.value == null ? null : columnOf(event.target));
+  if (!bar?.into || bar.value === null) return;
   still = hadKeyboard ? null : { x: event.clientX, y: event.clientY };
   open({ range: bar.into, day: bar.last });
   if (!hadKeyboard) return;

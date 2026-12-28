@@ -11,7 +11,7 @@ export const words = {
   scanHelp: 'Open the StepHum app, tap the scan button and point it here. Both need the same Wi‑Fi.',
   openHelp: 'It connects by itself when it’s on the same Wi‑Fi as this Mac.',
   privacy: 'Encrypted, and only from the iPhone you paired. Your history stays on your iPhone and this Mac.',
-  getIt: 'https://github.com/Dzaka-athif/pocket-steps',
+  invite: ({ name, invite }) => `Walk with me in “${name}” on StepHum. Get it from https://github.com/Dzaka-athif/pocket-steps, then open Leaderboard on the page and join with this invite code: ${invite}`,
 };
 export const hasDemo = false;
 export const lateMs = 6000; // the iPhone sends something every 2 seconds

@@ -21,10 +21,13 @@ const isOpen = () => viewNow() === 'leaderboard';
 let onGrow = () => {};
 const order = new Intl.PluralRules('en', { type: 'ordinal' });
 const placeName = (place) => `${number.format(place)}${{ one: 'st', two: 'nd', few: 'rd' }[order.select(place)] ?? 'th'}`;
+let isAboutBoard = false; // what's said is only that the board couldn't be read
 /** Said where the person is looking. */
 const say = (problem) => {
+  isAboutBoard = false;
   const panel = ['groups', 'person'].find((name) => $(name === 'groups' ? 'board' : name).matches(':popover-open'));
-  for (const place of ['groups', 'person', 'board']) set(`${place}-problem`, place === (panel ?? 'board') ? problem : '');
+  const where = panel ?? ($('join').hidden ? 'board' : 'join');
+  for (const place of ['groups', 'person', 'board', 'join']) set(`${place}-problem`, place === where ? problem : '');
 };
 
 async function refresh() {
@@ -35,7 +38,8 @@ async function refresh() {
     if (turn !== asked) return;
     shown = answer;
     shownBoard = board;
-    say('');
+    // The board also refreshes by itself, which mustn't wipe an answer someone is reading.
+    if (isAboutBoard) say('');
     render();
   } catch (error) {
     if (turn !== asked) return;
@@ -47,7 +51,19 @@ async function refresh() {
       set('board-note', '');
     }
     say(isSame ? `${error.message} These steps may be out of date.` : error.message);
+    isAboutBoard = true;
   }
+}
+
+let news = ''; // said beside your place for a moment, where it moves nothing
+function tell(text) {
+  news = text;
+  set('board-caption', text);
+  setTimeout(() => {
+    if (news !== text) return;
+    news = '';
+    if (shown?.me) set('board-caption', caption());
+  }, 8000);
 }
 
 function caption() {
@@ -95,6 +111,15 @@ function row({ place, nickname, live, steps, isMe }) {
   return line;
 }
 
+/** A button that says what it did, for a moment. */
+const labels = {};
+function flash(id, text, ms) {
+  labels[id] ??= $(id).textContent;
+  set(id, text);
+  clearTimeout(flash[id]);
+  flash[id] = setTimeout(() => set(id, labels[id]), ms);
+}
+
 /** Someone else on the board. */
 let person = '';
 function openPerson(nickname) {
@@ -103,7 +128,17 @@ function openPerson(nickname) {
   set('person-problem', '');
   $('board').hidePopover();
   $('person').showPopover();
+  // Beside the dots where there's room, and at the bottom of a narrow screen.
+  const dots = dotsOf(nickname)?.getBoundingClientRect();
+  const panel = $('person');
+  const isBeside = dots && innerWidth > 900;
+  panel.style.inset = isBeside ? `${Math.max(16, Math.min(dots.top - 12, innerHeight - panel.offsetHeight - 16))}px auto auto ${Math.min(dots.right + 4, innerWidth - panel.offsetWidth - 16)}px` : '';
+  $('person-name').focus();
 }
+const dotsOf = (nickname) => [...$('rows').querySelectorAll('.more')].find((it) => it.dataset.nickname === nickname);
+$('person').addEventListener('toggle', (event) => {
+  if (event.newState === 'closed' && [document.body, null].includes(document.activeElement)) dotsOf(person)?.focus();
+});
 
 function render() {
   const { me } = shown;
@@ -122,11 +157,11 @@ function render() {
   $('which-field').hidden = shown.groups.length === 0;
   $('board-name').hidden = shown.groups.length > 0;
 
-  set('board-caption', caption());
+  set('board-caption', news || caption());
   set('steps-name', { today: 'Today', yesterday: 'Yesterday', week: 'Week', month: 'Month' }[period]);
   const focused = document.activeElement?.dataset.nickname;
   $('rows').replaceChildren(...shown.rows.map(row));
-  if (focused) [...$('rows').querySelectorAll('.more')].find((it) => it.dataset.nickname === focused)?.focus();
+  if (focused) dotsOf(focused)?.focus();
   $('table').hidden = shown.rows.length === 0;
 
   const own = shown.groups.find((g) => g.id === group);
@@ -164,8 +199,10 @@ function render() {
 /** Runs something the person asked for, one at a time, and says if it didn't work. */
 async function act(form, action, body, after = () => {}) {
   const buttons = form.querySelectorAll('button');
+  const focused = document.activeElement;
   for (const button of buttons) button.disabled = true;
   say('');
+  if ($('board').contains(form)) form.append($('groups-problem')); // beside what it's about
   try {
     after(await changeBoard(action, body));
     await refresh();
@@ -175,6 +212,8 @@ async function act(form, action, body, after = () => {}) {
     return false;
   } finally {
     for (const button of buttons) button.disabled = false;
+    // A button that turns off loses the keyboard.
+    if (document.activeElement === document.body && focused?.checkVisibility()) focused.focus();
   }
 }
 const onSubmit = (id, run) =>
@@ -189,9 +228,15 @@ const open = (answer) => {
 };
 
 onSubmit('join', async (form) => {
-  if (await act(form, 'join', { nickname: $('nickname').value })) focusBoard();
+  const invite = $('invite-given').value.trim();
+  if (!(await act(form, 'join', { nickname: $('nickname').value }))) return $('nickname').focus();
+  focusBoard();
+  // They're on the board either way, so a wrong code is only worth a word.
+  if (invite && !(await act(form, 'join-group', { invite }, open))) say(`${$('board-problem').textContent} Try it again in Groups and settings.`);
 });
-onSubmit('rename', (form) => act(form, 'join', { nickname: $('rename-to').value }));
+onSubmit('rename', async (form) => {
+  if (await act(form, 'join', { nickname: $('rename-to').value })) flash('save-name', 'Saved', 2000);
+});
 onSubmit('make', async (form) => {
   if (!(await act(form, 'create-group', { name: $('group-name').value }, open))) return;
   form.reset();
@@ -207,25 +252,23 @@ $('global').addEventListener('change', async () => {
   if (!(await act($('global-field'), 'global', { isOn: $('global').checked }))) $('global').checked = shown.me.isGlobal;
 });
 $('which').addEventListener('change', () => {
+  say('');
   group = $('which').value;
   refresh();
 });
 for (const choice of document.querySelectorAll('[name=period]')) {
   choice.addEventListener('change', () => {
+    say('');
     period = choice.value;
     refresh();
   });
 }
-// A code alone means nothing to someone who has never seen the app.
-const invitation = ({ name, invite }) =>
-  `Walk with me in “${name}” on StepHum. Get it from ${words.getIt}, then open Leaderboard, Groups and settings, and join with this code: ${invite}`;
 for (const id of ['copy', 'copy-invite']) {
-  const label = $(id).textContent;
   $(id).addEventListener('click', async () => {
     const own = shown.groups.find((g) => g.id === group);
-    const isCopied = await navigator.clipboard.writeText(invitation(own)).then(() => true, () => false);
-    set(id, isCopied ? 'Copied. Paste it to a friend' : `The code is ${own.invite}`);
-    setTimeout(() => set(id, label), isCopied ? 3000 : 20_000);
+    const isCopied = await navigator.clipboard.writeText(words.invite(own)).then(() => true, () => false);
+    if (isCopied) flash(id, id === 'copy' ? 'Copied' : 'Copied. Paste it to a friend', 3000);
+    else flash(id, `The code is ${own.invite}`, 20_000);
   });
 }
 
@@ -233,7 +276,8 @@ for (const [id, action, reason] of [['hide', 'hide'], ['report-nickname', 'repor
   $(id).addEventListener('click', async () => {
     if (!(await act($('person-actions'), action, { nickname: person, reason }))) return;
     $('person').hidePopover();
-    say(action === 'hide' ? `You won’t see ${person} any more.` : `Thanks. ${person} is reported, and hidden from you.`);
+    const done = action === 'hide' ? `You won’t see ${person} any more` : `Thanks. ${person} is reported and hidden`;
+    tell(done);
     focusBoard();
   });
 }
@@ -241,6 +285,9 @@ $('show-everyone').addEventListener('click', async () => {
   if (await act($('hidden-people'), 'show-everyone', {})) $('groups-title').focus();
 });
 
+$('board').addEventListener('beforetoggle', (event) => {
+  if (event.newState === 'open') set('groups-problem', '');
+});
 $('keep').addEventListener('click', () => act($('paused'), 'keep', {}));
 
 /** Things that can't be undone ask once more, in place. */

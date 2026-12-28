@@ -53,13 +53,13 @@ export function pretendLeaderboard({ people = PEOPLE, isMoving = false } = {}) {
       return [p, [...days].reduce((sum, [day, steps]) => sum + (day >= first && day <= last ? steps : 0), 0)];
     }));
     const more = isMoving ? 5 * Math.floor((Date.now() - began) / 2900) : 0;
-    const all = others.filter(([nickname]) => !unseen.has(nickname)).map(([nickname, now, ...counts]) => ({
+    const all = others.map(([nickname, now, ...counts]) => ({
       nickname, live: now === null ? null : now + more, is_me: false,
       ...Object.fromEntries(PERIODS.map((p, i) => [p, counts[i] + (p === 'today' && now !== null ? more : 0)])),
     }));
     all.push({ nickname: me?.nickname, live, is_me: true, ...mine });
     all.sort((a, b) => b[period] - a[period]);
-    return all.map((row) => ({ place: 1 + all.filter((other) => other[period] > row[period]).length, ...row }));
+    return all.map((row) => ({ place: 1 + all.filter((other) => other[period] > row[period]).length, ...row })).filter((row) => !unseen.has(row.nickname));
   };
 
   const calls = {

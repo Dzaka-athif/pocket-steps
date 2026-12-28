@@ -8,12 +8,14 @@ import { openStore } from './store.js';
 export const words = {
   lost: 'No connection',
   lostHelp: 'Check this computer’s internet. Your iPhone keeps counting, and the steps catch up.',
+  about: 'Your iPhone counts your steps in your pocket. This screen shows them live.',
   scanHelp: 'Open the StepHum app, tap the scan button and point it here.',
   openHelp: 'It connects by itself when it’s online.',
+  getApp: 'The iPhone app is coming to the App Store.', // a link, once it's there
   phoneTitle: `Open ${location.host} on your computer`,
-  phoneHelp: 'It shows a code to scan with the StepHum app. Then your computer shows your steps live, while your iPhone counts them in your pocket.',
+  phoneHelp: 'Your iPhone counts your steps in your pocket, and your computer shows them live. The page there has a code to scan with the StepHum app.',
   privacy: 'Encrypted between your iPhone and this browser, so our server can’t read it. Your history stays on your iPhone and this computer.',
-  getIt: location.origin,
+  invite: ({ name, invite }) => `Walk with me in “${name}” on StepHum.\n1. Get StepHum on your iPhone.\n2. On your computer, open ${location.host} and scan the code with the app.\n3. Open Leaderboard there and join with this invite code: ${invite}`,
   hasPages: true, // privacy and help
 };
 export const hasDemo = true;

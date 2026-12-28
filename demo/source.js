@@ -8,7 +8,7 @@ import { wholeYear } from './year.js';
 
 const CADENCE = 1.7; // steps per second
 
-export const words = { lost: '', lostHelp: '', scanHelp: '', openHelp: '', getIt: '', privacy: 'These steps are made up. The real page gets them from your iPhone.' };
+export const words = { lost: '', lostHelp: '', scanHelp: '', openHelp: '', privacy: 'These steps are made up. The real page gets them from your iPhone.' };
 export const hasDemo = false;
 export const lateMs = 6000;
 

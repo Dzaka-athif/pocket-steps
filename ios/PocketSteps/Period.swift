@@ -55,7 +55,7 @@ struct Period {
             // Not the 29th, or it would touch the next 1.
             case .month: [1, 8, 15, 22].contains(first.dayOfMonth) ? "\(first.dayOfMonth)" : ""
             // Named where a month starts.
-            case .half: first.monthStart() == first || last.monthStart() != first.monthStart() ? last.words(.dateTime.month(.abbreviated)) : ""
+            case .half: (first.monthStart() == first || last.monthStart() != first.monthStart()) && last.monthStart() <= Day(of: Date()) ? last.words(.dateTime.month(.abbreviated)) : ""
             case .year: first.words(.dateTime.month(.narrow))
             }
         }
@@ -121,7 +121,8 @@ struct Period {
         case .day: window.hour == 0 ? first.name(today: today) : Day.words(first, hour: window.hour)
         case .week: Day.words(first, last, "dMMMM")
         case .month: first == first.monthStart() && last == first.monthEnd ? first.words(.dateTime.month(.wide).year()) : Day.words(first, last, "dMMMy")
-        case .half: Day.words(first, last, "dMMMy")
+        // It ends with this week, and nobody wants to read about days to come.
+        case .half: Day.words(first, min(last, max(first, today)), "dMMMy")
         case .year: Day.words(first, last, "MMMy")
         }
         if window.length != .day, past.oldest > first, past.oldest <= last {

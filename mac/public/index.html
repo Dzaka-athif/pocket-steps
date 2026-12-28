@@ -31,8 +31,10 @@
   <section class="waiting" id="waiting" hidden>
     <svg class="code" id="code" role="img" aria-label="Pairing code to scan with your iPhone" hidden><path></path></svg>
     <div>
-      <h1 id="waiting-title"></h1>
+      <h1 id="waiting-title" tabindex="-1"></h1>
+      <p id="about" hidden></p>
       <p id="waiting-help"></p>
+      <p class="aside" id="get-app" hidden></p>
       <p class="connected" id="connected" hidden>iPhone connected</p>
       <button id="show-code" type="button" hidden>Not connecting? Pair it again</button>
       <button id="cancel" type="button" hidden>Cancel</button>
@@ -99,6 +101,12 @@
         <input id="nickname" name="nickname" maxlength="24" autocomplete="off" spellcheck="false" required>
         <button class="main" type="submit">Join</button>
       </div>
+      <p class="view-problem" id="join-problem" role="alert"></p>
+      <details>
+        <summary>Have an invite from a friend?</summary>
+        <label for="invite-given">Invite code</label>
+        <input id="invite-given" autocomplete="off" spellcheck="false">
+      </details>
       <p>Everyone can see your nickname, the walk you’re on, and your steps for today, yesterday, this week and this month. Whole days count, not only walks.</p>
       <p>Your total for each day since the start of last month is sent, but the times you walked aren’t kept. You can delete yourself at any time.</p>
       <p>Offensive nicknames get removed.</p>
@@ -123,7 +131,7 @@
         <p class="figure" id="place"></p>
         <div class="about">
           <p id="place-of"></p>
-          <p class="when" id="board-caption"></p>
+          <p class="when" id="board-caption" aria-live="polite"></p>
         </div>
       </div>
       <div class="sheet" id="standing-list">
@@ -190,14 +198,14 @@
   </form>
   <form id="rename">
     <label for="rename-to">Your nickname</label>
-    <div class="field"><input id="rename-to" maxlength="24" autocomplete="off" spellcheck="false" required><button type="submit">Save</button></div>
+    <div class="field"><input id="rename-to" maxlength="24" autocomplete="off" spellcheck="false" required><button id="save-name" type="submit">Save</button></div>
   </form>
   <div id="hidden-people" hidden><button id="show-everyone" type="button"></button></div>
   <div id="global-field"><label class="check"><input id="global" type="checkbox"> Show me to everyone</label></div>
   <div><button id="delete" type="button">Delete me from the leaderboard</button></div>
 </section>
 <section class="panel board" id="person" popover aria-labelledby="person-name">
-  <h2 id="person-name" dir="auto"></h2>
+  <h2 id="person-name" dir="auto" tabindex="-1"></h2>
   <p class="view-problem" id="person-problem" role="alert"></p>
   <div id="person-actions">
     <button id="hide" type="button">Hide them from me</button>

@@ -70,11 +70,12 @@ function spanName(range, { first, last }, today) {
   if (range === 'day') return dayName(first, today);
   if (range === 'month' && first === monthStart(last) && last === monthEnd(last)) return words({ month: 'long', year: 'numeric' }).format(time(first));
   const options = range === 'week' ? { day: 'numeric', month: 'long' } : range === 'half' || range === 'month' ? { day: 'numeric', month: 'short', year: 'numeric' } : { month: 'short', year: 'numeric' };
-  return words(options).formatRange(time(first), time(last));
+  // Half a year ends with this week, and nobody wants to read about days to come.
+  return words(options).formatRange(time(first), time(range === 'half' ? earlier(last, today) : last));
 }
 
 /** The days, weeks or months that each get a bar. */
-function parts(range, { first, last }) {
+function parts(range, { first, last }, today) {
   const list = [];
   if (range === 'day') {
     for (let hour = 0; hour < 24; hour++) list.push({ hour, name: hoursName(hour), tick: hour % 6 ? '' : hourName(hour) });
@@ -82,7 +83,7 @@ function parts(range, { first, last }) {
     for (let day = first; day <= last; day = plus(day, 7)) {
       const end = plus(day, 6);
       // Named where a month starts.
-      const starts = end.slice(8) <= '07';
+      const starts = end.slice(8) <= '07' && monthStart(end) <= today;
       list.push({ first: day, last: end, into: 'week', name: words({ day: 'numeric', month: 'long' }).formatRange(time(day), time(end)), tick: starts ? words({ month: 'short' }).format(time(end)) : '' });
     }
   } else if (range === 'year') {
@@ -136,7 +137,7 @@ function stepsIn(history, { range, span, today, within }) {
   const days = Object.entries(history.days).filter(([day]) => within(span.first, span.last)(day));
   const hours = history.hours[span.first];
   const say = (value) => (value === null ? 'No steps' : `${number.format(value)} ${value === 1 ? 'step' : 'steps'}${range === 'half' || range === 'year' ? ' a day' : ''}`);
-  const bars = parts(range, span).map((part) => {
+  const bars = parts(range, span, today).map((part) => {
     const value = range === 'day' ? (hours?.[part.hour] || null) : averageOf(days.filter(([day]) => within(part.first, part.last)(day)), today);
     return { ...part, value, text: say(value), figure: number.format(value ?? 0), unit: range === 'half' || range === 'year' ? 'steps a day' : 'steps' };
   });
@@ -166,7 +167,7 @@ function stepsIn(history, { range, span, today, within }) {
 function workoutsIn(history, { range, span, today, within }) {
   const list = history.workouts.map((w) => ({ ...w, day: dateOf(w.start) })).filter((w) => within(span.first, span.last)(w.day));
   const timeOf = (some) => sum(some.map((w) => w.seconds));
-  const bars = parts(range, span).map((part) => {
+  const bars = parts(range, span, today).map((part) => {
     const value = range === 'day' ? timeInHour(list, part.hour) : timeOf(list.filter((w) => within(part.first, part.last)(w.day)));
     return { ...part, value: value || null, text: value ? lengthOf(value) : 'No workouts', figure: lengthOf(value), unit: 'of workouts' };
   });

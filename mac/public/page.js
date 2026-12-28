@@ -138,6 +138,9 @@ function renderWaiting(isPairing) {
   }
   set('waiting-title', title);
   set('waiting-help', help);
+  // What this is, for someone who has never seen it.
+  $('about').hidden = !place.about || !isPairing || isReplacing || isOnPhone;
+  $('get-app').hidden = !place.getApp || !isPairing || isReplacing;
   $('connected').hidden = isPairing || !state.phoneConnected;
   $('show-code').hidden = isPairing || state.phoneConnected;
   const wasHidden = $('cancel').hidden;
@@ -170,7 +173,7 @@ function renderWalk(walk, now) {
   set('unit', `${what} ${walk.ended ? 'in your last walk' : 'this walk'}`);
 
   const isStalled = !isMoving && sinceSteps > NO_STEPS_MS;
-  let status = 'Live, no new steps yet';
+  let status = 'Connected, no new steps';
   if (walk.ended) status = `Finished ${since(now - walk.endedAt)}. Tap Start walk on your iPhone to go again.`;
   else if (sinceSteps === null) status = 'Live, waiting for your first steps';
   else if (isMoving) status = 'Live';
@@ -302,6 +305,8 @@ function hear(now) {
   previous = next;
 }
 set('privacy', place.privacy);
+set('about', place.about ?? '');
+set('get-app', place.getApp ?? '');
 for (const it of document.querySelectorAll('.links')) it.hidden = !place.hasPages;
 listen({ onUp: up, onDown: down, onState: hear });
 setInterval(render, 500);
@@ -329,6 +334,7 @@ $('cancel').addEventListener('click', () => {
 confirmFirst('disconnect', 'Forget it and its history? Click again', async () => {
   await disconnect();
   $('panel').hidePopover();
+  $('waiting-title').focus();
 });
 
 $('float').addEventListener('click', async () => {

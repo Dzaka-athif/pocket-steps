@@ -103,12 +103,14 @@ h1 { font-weight: 700; text-wrap: balance; }
 .waiting h1 { font-size: clamp(2.25rem, 7vw, 5.5rem); line-height: 1; letter-spacing: -0.04em; }
 .waiting p { max-width: 42rem; text-wrap: pretty; margin-top: 1.25rem; font-size: 1.25rem; }
 .waiting .connected { margin-top: 0.75rem; color: var(--quiet); }
+.waiting .aside { margin-top: 0.75rem; color: var(--quiet); font-size: 1rem; }
+.waiting #about + p { margin-top: 0.5rem; }
+.waiting h1:focus { outline: none; }
 .waiting button, .waiting a { margin-top: 1.25rem; }
-.waiting a { display: block; width: fit-content; padding: 0.5rem 0; color: var(--blue); text-decoration: none; }
-.waiting a:hover { text-decoration: underline; }
+.waiting a { display: block; width: fit-content; padding: 0.625rem 0; color: var(--ink); text-decoration-color: var(--blue); text-underline-offset: 0.25em; }
+.waiting a:hover { text-decoration-thickness: 2px; }
 .waiting a[hidden] { display: none; }
-.waiting a.main { display: grid; align-items: center; margin-top: 2rem; padding: 0 1.75rem; color: var(--night); }
-.waiting a.main:hover { text-decoration: none; }
+.waiting a.main { display: grid; align-items: center; margin-top: 2rem; padding: 0 1.75rem; color: var(--night); text-decoration: none; }
 #code-anyway { display: block; min-height: 2.75rem; margin-top: 0.75rem; }
 .waiting:has(.code:not([hidden])) h1 { font-size: clamp(2.25rem, 5vw, 4.5rem); }
 /* Codes only scan well dark on light. */
@@ -133,7 +135,7 @@ dd { font-variant-numeric: tabular-nums; }
 button { width: fit-content; padding: 0.5rem 0; border: 0; background: none; color: var(--quiet); font: inherit; text-align: start; cursor: pointer; }
 .actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0 1.5rem; margin-inline-start: auto; }
 footer button { font-size: 0.875rem; }
-.waiting button { color: var(--blue); }
+.waiting button { min-height: 2.75rem; color: var(--ink); text-decoration: underline var(--blue); text-underline-offset: 0.25em; }
 
 .panel {
   inset: auto var(--edge) clamp(3.75rem, 9svh, 5.25rem) auto;
@@ -305,7 +307,10 @@ button:disabled { opacity: 0.5; cursor: default; }
 #join .field { max-width: 26rem; }
 #join input { min-height: 3.25rem; font-size: 1.125rem; }
 #join p { max-width: 36rem; color: var(--quiet); text-wrap: pretty; }
-#join .field + p { margin-top: 0.75rem; }
+#join details { max-width: 26rem; margin-bottom: 0.75rem; }
+#join summary { width: fit-content; min-height: 2.75rem; line-height: 2.75rem; color: var(--blue); cursor: pointer; pointer-events: auto; }
+#join details label { display: block; margin: 0.25rem 0 0.5rem; }
+#person h2:focus { outline: none; }
 .main { flex: none; min-height: 3.25rem; padding: 0 1.75rem; border-radius: 99rem; background: var(--ink); color: var(--night); font-size: 1.125rem; font-weight: 600; text-align: center; }
 .board { width: min(23rem, 100% - 2 * var(--edge)); padding: 1rem 1.25rem 0.75rem; }
 .board h2 { color: var(--ink); font-size: 1.25rem; font-weight: 700; letter-spacing: -0.02em; }
@@ -313,7 +318,8 @@ button:disabled { opacity: 0.5; cursor: default; }
 .board form + div { margin-top: 0.75rem; }
 .board label, .board strong { color: var(--ink); }
 .board button { width: fit-content; min-height: 2.75rem; }
-.board form .field button { flex: none; min-width: 2.75rem; }
+.board form .field button { flex: none; min-width: 3rem; }
+.board .view-problem:not(:empty) { margin-top: 0.25rem; }
 .board form p { margin-top: -0.375rem; }
 .board code { flex: 1; min-width: 0; color: var(--ink); font-size: 0.875rem; overflow-wrap: anywhere; user-select: all; -webkit-user-select: all; }
 .board .check { display: flex; align-items: center; gap: 0.5rem; min-height: 2.75rem; }
@@ -393,13 +399,24 @@ button:disabled { opacity: 0.5; cursor: default; }
   main { padding-top: 0; }
   body:not([data-view=walk]) header { height: auto; margin-bottom: 0.25rem; }
   .chart { --names: 1.5rem; }
-  .with-list .headline { grid-column: 1; }
-  .with-list .sheet { grid-row: 3 / span 2; }
   .walk { --caption: 1.125rem; }
   .problem { bottom: 4.5rem; padding: 0.5rem 0.75rem; font-size: 1rem; }
   .space { min-height: 3rem; }
   .waiting button { margin-top: 0.5rem; }
   footer { min-height: 0; }
+}
+@media (max-height: 32rem) and (min-width: 56.01rem) {
+  .with-list .headline { grid-column: 1; }
+  .with-list .sheet { grid-row: 3 / span 2; }
+}
+/* Wide enough to be a zoomed-in window, but short: the page scrolls, or nothing would fit. */
+@media (max-height: 32rem) and (max-width: 56rem) {
+  body:has(.with-list) { height: auto; }
+  .with-list { grid-template-rows: auto auto auto 11rem auto; }
+  .with-list .sheet { max-height: none; }
+}
+@media (pointer: coarse) {
+  footer button, .choices label { min-height: 2.75rem; }
 }
 /* The small window that stays on top. Last, so the rules for short windows above don't win. */
 .float { --count: min(26vw, 52svh); --stand: min(33vw, 52svh); height: 100svh; min-height: 0; padding: 0.625rem 0.875rem 0; overflow: hidden; user-select: none; -webkit-user-select: none; }
