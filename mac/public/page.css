@@ -274,6 +274,10 @@ fieldset :focus-visible + span { outline: 2px solid var(--blue); outline-offset:
 #standings { grid-row: 3 / -1; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr) minmax(0, 1.25fr); gap: 0 3rem; min-height: 0; }
 #standings .headline { flex-direction: column-reverse; align-items: flex-start; align-self: end; gap: 0; margin-bottom: 0.5svh; }
 #place { font-size: clamp(5rem, min(17vw, 34svh), 19rem); line-height: 0.95; margin-bottom: -0.09em; }
+#place.long { font-size: clamp(4rem, min(12.5vw, 34svh), 14rem); }
+#place.longer { font-size: clamp(3rem, min(9vw, 34svh), 11rem); }
+#standings[aria-busy=true] { opacity: 0.4; transition: opacity 150ms 150ms; }
+#board-wait { grid-row: 2 / -1; align-self: center; color: var(--quiet); font-size: 1.25rem; animation: show 300ms 400ms backwards; }
 #standing-list { align-self: start; max-height: calc(100% + 12svh); margin-top: clamp(0.75rem, 3svh, 2rem); --under: 0.75rem; }
 .sheet table { width: 100%; border-collapse: collapse; font-size: 1.0625rem; font-variant-numeric: tabular-nums; }
 .sheet th, .sheet td { position: relative; padding: 0.75rem 0 0.75rem 1rem; font-weight: 400; text-align: end; vertical-align: baseline; white-space: nowrap; }
@@ -288,7 +292,7 @@ fieldset :focus-visible + span { outline: 2px solid var(--blue); outline-offset:
 .sheet .more:focus-visible { outline-offset: -4px; }
 .sheet thead .steps { font-weight: 400; }
 .sheet tbody .now { color: var(--ember); font-weight: 600; }
-.sheet tbody tr { background: linear-gradient(#1b2757, #1b2757) 0 calc(100% - 0.0625rem) / calc(var(--share) * 100%) 0.1875rem no-repeat; }
+.sheet tbody tr { background: linear-gradient(#5f6b9e, #5f6b9e) 0 calc(100% - 0.0625rem) / calc(var(--share) * 100%) 0.1875rem no-repeat; }
 .sheet .me { background-image: linear-gradient(var(--blue), var(--blue)); }
 #board-note { color: var(--quiet); }
 #board-note:not(:empty), #paused { margin-top: 0.875rem; }
@@ -302,7 +306,10 @@ form .field, .board .field { display: flex; align-items: center; gap: 0.5rem 1re
 :is(form, .board) input:not([type]) { min-width: 0; width: 100%; min-height: 2.75rem; padding: 0 0.875rem; border: 1px solid #5f6b9e; border-radius: 0.625rem; background: var(--night); color: var(--ink); caret-color: var(--blue); font: inherit; font-size: 1rem; }
 ::placeholder { color: var(--quiet); opacity: 1; }
 button:disabled { opacity: 0.5; cursor: default; }
-#join { grid-row: 2 / -1; align-self: center; display: grid; gap: 0.625rem; max-width: 40rem; }
+/* Everything here has to be read before joining, so the hills wait below it. */
+body:has(#join:not([hidden])):not([data-view=walk], .float) { height: auto; }
+#join { grid-row: 2 / -1; align-self: center; margin-block: 0.25rem 0.5rem; display: grid; gap: 0.625rem; max-width: 40rem; }
+#join h2 { font-size: clamp(2.25rem, min(6vw, 9svh), 4.5rem); }
 #join label { margin-top: 1.25rem; font-weight: 600; }
 #join .field { max-width: 26rem; }
 #join input { min-height: 3.25rem; font-size: 1.125rem; }
@@ -326,11 +333,12 @@ button:disabled { opacity: 0.5; cursor: default; }
 .board .check input { width: 1.125rem; height: 1.125rem; margin: 0; accent-color: var(--blue); }
 
 @media (hover: hover) and (pointer: fine) {
-  button:hover, nav a:hover, .links a:hover, fieldset label:hover { color: var(--ink); }
+  button:hover, .sheet button:hover, nav a:hover, .links a:hover, fieldset label:hover { color: var(--ink); }
   button.main:hover { background: #fff; color: var(--night); }
   .pager button:enabled:hover, #back:hover { background: rgb(143 166 255 / 0.26); }
   .land, #land { cursor: grab; }
 }
+button:active, nav a:active, .links a:active, .waiting a:active, fieldset label:active { opacity: 0.65; }
 :focus-visible { outline: 2px solid var(--blue); outline-offset: 3px; border-radius: 0.25rem; }
 
 .unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
@@ -342,8 +350,11 @@ button:disabled { opacity: 0.5; cursor: default; }
   .stats > :first-child { min-width: 5rem; }
   /* Both clear the stats, which reach all the way across. */
   .problem { bottom: calc(clamp(1rem, 3svh, 2.25rem) + 8rem); }
-  .panel { bottom: 5.75rem; }
-  .board { max-height: calc(100svh - 6.75rem); }
+  body:not([data-view=walk]) .problem { bottom: 10rem; }
+  .panel { bottom: 8.75rem; max-height: calc(100svh - 9.75rem); }
+  .board { bottom: 5.75rem; max-height: calc(100svh - 6.75rem); }
+  footer button, .choices label, .stats button { min-height: 2.75rem; }
+  .stats button { margin-bottom: -0.25rem; }
 }
 /* One column: the list goes under the chart, and the page scrolls. */
 @media (max-width: 56rem) {
@@ -351,7 +362,7 @@ button:disabled { opacity: 0.5; cursor: default; }
   .with-list .sheet { grid-column: 1; grid-row: 5; max-height: calc(100% - 0.75rem); margin: 0.75rem 0 0; padding-top: 0; --under: 0rem; }
   body[data-view=history]:has(.with-list) .space { height: 5svh; }
   #standings { grid-template: auto minmax(0, 1fr) / minmax(0, 1fr); }
-  #standings .headline { flex-flow: row; align-items: flex-end; align-self: start; gap: 1.25rem; margin-bottom: 0; }
+  #standings .headline { flex-flow: row wrap; align-items: flex-end; align-self: start; gap: 1.25rem; margin-bottom: 0; }
   #place { margin: 0; font-size: clamp(4rem, min(17vw, 14svh), 8rem); }
   #standing-list { max-height: calc(100% - 1rem); margin-top: 1rem; }
   body[data-view=leaderboard]:has(#standings:not([hidden])) .space { height: 11svh; }
@@ -371,11 +382,15 @@ button:disabled { opacity: 0.5; cursor: default; }
   .about { flex: 1; min-width: 0; font-size: 1rem; }
   .headline { flex-wrap: wrap; }
   .headline .figure:not(#place) { width: 100%; }
+  #standings .about { min-width: min(100%, 11.5rem); }
+  .sheet th, .sheet td { padding-inline-start: 0.625rem; }
   .stats small { display: block; margin: 0; }
 }
 @media (max-width: 22rem) {
   .choices label { font-size: 0.75rem; letter-spacing: -0.02em; }
   #history-stats > :nth-child(3) { display: none; }
+  /* Names matter more here. */
+  .sheet .now { display: none; }
 }
 /* No room for figures as well as a list. */
 @media (max-width: 40rem) and (max-height: 46rem) {
@@ -411,9 +426,10 @@ button:disabled { opacity: 0.5; cursor: default; }
 }
 /* Wide enough to be a zoomed-in window, but short: the page scrolls, or nothing would fit. */
 @media (max-height: 32rem) and (max-width: 56rem) {
-  body:has(.with-list) { height: auto; }
+  body[data-view=history]:has(.with-list):not(.float) { height: auto; }
   .with-list { grid-template-rows: auto auto auto 11rem auto; }
   .with-list .sheet { max-height: none; }
+  body[data-view=history]:has(.with-list) .space { height: 1rem; min-height: 0; }
 }
 @media (pointer: coarse) {
   footer button, .choices label { min-height: 2.75rem; }

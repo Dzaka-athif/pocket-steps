@@ -397,15 +397,14 @@ private struct Choices: View {
     var body: some View {
         HStack(spacing: 0) {
             ForEach(Period.Length.allCases, id: \.self) { choice in
-                if choice != .day { Spacer(minLength: 0) }
                 Button { length = choice } label: {
                     Text(choice.name)
-                        .font(.subheadline.weight(length == choice ? .semibold : .regular))
+                        .font(.footnote.weight(.medium))
                         .foregroundStyle(length == choice ? Theme.ink : Theme.quiet)
                         .lineLimit(1)
-                        .minimumScaleFactor(0.8)
-                        .padding(.horizontal, 8)
-                        .frame(minHeight: 38)
+                        .minimumScaleFactor(0.6)
+                        .padding(.horizontal, 2)
+                        .frame(maxWidth: .infinity, minHeight: 38)
                         .background {
                             if length == choice {
                                 RoundedRectangle(cornerRadius: 9).fill(Theme.thumb).matchedGeometryEffect(id: "thumb", in: track)

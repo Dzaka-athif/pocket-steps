@@ -1,12 +1,13 @@
 // The leaderboard view.
 
+import { locale } from './locale.js';
 import { changeBoard, readBoard, words } from './source.js';
 import { onView, viewNow } from './views.js';
 
 const $ = (id) => document.getElementById(id);
 const REFRESH_MS = 10_000; // as often as walks are sent
-const number = new Intl.NumberFormat();
-const day = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'long', timeZone: 'UTC' });
+const number = new Intl.NumberFormat(locale);
+const day = new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'long', timeZone: 'UTC' });
 
 let period = 'today';
 let group = ''; // empty for everyone
@@ -33,6 +34,9 @@ const say = (problem) => {
 async function refresh() {
   const turn = ++asked;
   const board = `${group} ${period}`;
+  // The old board fades back until the one just chosen is here.
+  if (shown?.me && board !== shownBoard) $('standings').ariaBusy = true;
+  $('board-wait').hidden = Boolean(shown);
   try {
     const answer = await readBoard({ period, group });
     if (turn !== asked) return;
@@ -41,6 +45,8 @@ async function refresh() {
     // The board also refreshes by itself, which mustn't wipe an answer someone is reading.
     if (isAboutBoard) say('');
     render();
+    $('standings').ariaBusy = false;
+    $('board-wait').hidden = true;
   } catch (error) {
     if (turn !== asked) return;
     // Never leave one board's numbers under another one's name.
@@ -50,6 +56,8 @@ async function refresh() {
       for (const id of ['board-caption', 'place', 'place-of']) set(id, '');
       set('board-note', '');
     }
+    $('standings').ariaBusy = false;
+    $('board-wait').hidden = true;
     say(isSame ? `${error.message} These steps may be out of date.` : error.message);
     isAboutBoard = true;
   }
@@ -143,6 +151,7 @@ $('person').addEventListener('toggle', (event) => {
 function render() {
   const { me } = shown;
   $('join').hidden = Boolean(me);
+  $('nickname').removeAttribute('aria-invalid');
   $('standings').hidden = $('board-top').hidden = $('groups').hidden = !me;
   if (!me) return;
 
@@ -168,6 +177,8 @@ function render() {
   const mine = shown.rows.find((it) => it.isMe);
   set('place', mine ? placeName(mine.place) : '–');
   $('place').classList.toggle('one', $('place').textContent.startsWith('1'));
+  $('place').classList.toggle('long', $('place').textContent.length > 4);
+  $('place').classList.toggle('longer', $('place').textContent.length > 5);
   set('place-of', !mine ? 'Not placed yet' : shown.rows.length === 1 ? 'The only one here so far' : `Your place, with ${number.format(mine.steps)} steps`);
   onGrow(mine?.steps ?? 0);
   $('paused').hidden = !me.isPaused;
@@ -229,7 +240,10 @@ const open = (answer) => {
 
 onSubmit('join', async (form) => {
   const invite = $('invite-given').value.trim();
-  if (!(await act(form, 'join', { nickname: $('nickname').value }))) return $('nickname').focus();
+  if (!(await act(form, 'join', { nickname: $('nickname').value }))) {
+    $('nickname').ariaInvalid = true;
+    return $('nickname').focus();
+  }
   focusBoard();
   // They're on the board either way, so a wrong code is only worth a word.
   if (invite && !(await act(form, 'join-group', { invite }, open))) say(`${$('board-problem').textContent} Try it again in Groups and settings.`);
@@ -310,13 +324,13 @@ export function confirmFirst(id, question, run) {
   });
   button.addEventListener('blur', calm);
 }
-confirmFirst('leave', 'Leave this group? Click again', async (form) => {
+confirmFirst('leave', 'Leave this group? Press again', async (form) => {
   if (await act(form, 'leave-group', { group }, () => (group = ''))) {
     $('board').hidePopover();
     focusBoard();
   }
 });
-confirmFirst('delete', 'Delete all your steps here for good? Click again', async (form) => {
+confirmFirst('delete', 'Delete all your steps here for good? Press again', async (form) => {
   const isDone = await act(form, 'delete', {}, () => {
     group = '';
     $('board').hidePopover();

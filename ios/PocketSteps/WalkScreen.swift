@@ -94,7 +94,7 @@ struct WalkScreen: View {
                         .accessibilityLabel("\(steps) \(isPretend ? "pretend steps" : "steps") \(isWalking ? "this walk" : "in your last walk")")
                 }
             }
-            .padding(.top, startedAt == nil ? 20 : 6)
+            .padding(.top, startedAt == nil ? 20 : 8)
             .padding(.bottom, startedAt == nil ? 32 : 0)
             .allowsHitTesting(false)
 
@@ -249,6 +249,7 @@ struct WalkScreen: View {
                 stat("Today") { Text(today, format: .number) }
             }
         }
+        .fixedSize(horizontal: false, vertical: true)
     }
 
     private func stat(_ name: String, @ViewBuilder value: () -> some View) -> some View {

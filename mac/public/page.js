@@ -2,6 +2,7 @@ import { confirmFirst, startBoard } from './board.js';
 import { createDigits } from './digits.js';
 import { canFloat, openFloat } from './float.js';
 import { startHistory } from './history.js';
+import { locale } from './locale.js';
 import { createLandscape } from './landscape.js';
 import { qrPath, qrRows } from './qr.js';
 import { cancelPairing, disconnect, hasDemo, lateMs, listen, startPairing, words as place } from './source.js';
@@ -52,8 +53,8 @@ function flash() {
   $('sky').animate([{ opacity: 0 }, { opacity: 1, offset: 0.18 }, { opacity: 0 }], { duration: 1600, easing: 'ease-out', pseudoElement: '::after' });
 }
 const roll = createDigits($('count'));
-const number = new Intl.NumberFormat();
-const relative = new Intl.RelativeTimeFormat(undefined, { numeric: 'auto' });
+const number = new Intl.NumberFormat(locale);
+const relative = new Intl.RelativeTimeFormat(locale, { numeric: 'auto' });
 const set = (id, text) => {
   if ($(id).textContent !== text) $(id).textContent = text;
 };
@@ -331,7 +332,7 @@ $('cancel').addEventListener('click', () => {
   $('options').focus();
 });
 
-confirmFirst('disconnect', 'Forget it and its history? Click again', async () => {
+confirmFirst('disconnect', 'Forget it and its history? Press again', async () => {
   await disconnect();
   $('panel').hidePopover();
   $('waiting-title').focus();

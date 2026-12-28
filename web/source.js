@@ -9,7 +9,7 @@ export const words = {
   lost: 'No connection',
   lostHelp: 'Check this computer’s internet. Your iPhone keeps counting, and the steps catch up.',
   about: 'Your iPhone counts your steps in your pocket. This screen shows them live.',
-  scanHelp: 'Open the StepHum app, tap the scan button and point it here.',
+  scanHelp: 'Open the StepHum app, tap Scan the code and point it here.',
   openHelp: 'It connects by itself when it’s online.',
   getApp: 'The iPhone app is coming to the App Store.', // a link, once it's there
   phoneTitle: `Open ${location.host} on your computer`,

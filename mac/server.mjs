@@ -221,6 +221,7 @@ export async function startServer({
     '/float.js': ['float.js', 'text/javascript; charset=utf-8'],
     '/source.js': ['source.js', 'text/javascript; charset=utf-8'],
     '/qr.js': ['qr.js', 'text/javascript; charset=utf-8'],
+    '/locale.js': ['locale.js', 'text/javascript; charset=utf-8'],
     '/icon.svg': ['icon.svg', 'image/svg+xml'],
     '/icon-lost.svg': ['icon-lost.svg', 'image/svg+xml'],
   };

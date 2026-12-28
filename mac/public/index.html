@@ -94,11 +94,12 @@
   </section>
   <section class="view" id="board-view" aria-labelledby="board-title" hidden>
     <h1 class="unseen" id="board-title">Leaderboard</h1>
+    <p id="board-wait" hidden>Getting the leaderboard…</p>
     <form id="join" hidden>
       <h2>See who’s walking right now</h2>
       <label for="nickname">Nickname</label>
       <div class="field">
-        <input id="nickname" name="nickname" maxlength="24" autocomplete="off" spellcheck="false" required>
+        <input id="nickname" name="nickname" maxlength="24" autocomplete="off" spellcheck="false" aria-describedby="join-problem" required>
         <button class="main" type="submit">Join</button>
       </div>
       <p class="view-problem" id="join-problem" role="alert"></p>

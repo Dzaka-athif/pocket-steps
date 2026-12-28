@@ -8,7 +8,7 @@ const post = (path, body) => fetch(path, { method: 'POST', ...(body && { body: J
 export const words = {
   lost: 'Stopped on this Mac',
   lostHelp: 'Double-click “Start StepHum” on this Mac to reconnect.',
-  scanHelp: 'Open the StepHum app, tap the scan button and point it here. Both need the same Wi‑Fi.',
+  scanHelp: 'Open the StepHum app, tap Scan the code and point it here. Both need the same Wi‑Fi.',
   openHelp: 'It connects by itself when it’s on the same Wi‑Fi as this Mac.',
   privacy: 'Encrypted, and only from the iPhone you paired. Your history stays on your iPhone and this Mac.',
   invite: ({ name, invite }) => `Walk with me in “${name}” on StepHum. Get it from https://github.com/Dzaka-athif/pocket-steps, then open Leaderboard on the page and join with this invite code: ${invite}`,

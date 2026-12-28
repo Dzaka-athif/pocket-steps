@@ -2,6 +2,8 @@
 // and its figures. Only sums and words, nothing on screen. Period.swift on the iPhone
 // works them out the same way, so change both together.
 
+import { locale } from './locale.js';
+
 export const RANGES = { day: 'Day', week: 'Week', month: 'Month', half: '6 months', year: 'Year' };
 const DAY = 86_400_000;
 const WEEKS = 26; // in half a year
@@ -45,10 +47,10 @@ export function step(range, day, by) {
 const formatters = new Map();
 const words = (options) => {
   const key = JSON.stringify(options);
-  if (!formatters.has(key)) formatters.set(key, new Intl.DateTimeFormat(undefined, { ...options, timeZone: 'UTC' }));
+  if (!formatters.has(key)) formatters.set(key, new Intl.DateTimeFormat(locale, { ...options, timeZone: 'UTC' }));
   return formatters.get(key);
 };
-const number = new Intl.NumberFormat();
+const number = new Intl.NumberFormat(locale);
 const sum = (list) => list.reduce((total, n) => total + n, 0);
 
 export function lengthOf(seconds) {
@@ -185,7 +187,7 @@ function workoutsIn(history, { range, span, today, within }) {
     rows: list.sort((a, b) => b.start - a.start).map((w) => ({
       kind: w.kind,
       day: w.day === today ? 'Today' : w.day === plus(today, -1) ? 'Yesterday' : words({ weekday: 'short', day: 'numeric', month: 'short' }).format(time(w.day)),
-      at: new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' }).format(w.start),
+      at: new Intl.DateTimeFormat(locale, { hour: 'numeric', minute: '2-digit' }).format(w.start),
       steps: w.steps ? `${number.format(w.steps)} steps` : '',
       length: lengthOf(w.seconds),
     })),
