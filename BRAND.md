@@ -65,7 +65,8 @@ Walk, History and Leaderboard are three views of the same landscape, chosen at t
 - It runs on its own clock. Browsers slow the page's timers when its tab is hidden.
 - The ground runs to the bottom edge. It only fades out where there are figures below it.
 - It opens on a click, or by itself when you leave the tab if you turn that on in Options. Browsers only allow the second on a website that's playing sound, so the Mac version doesn't have it.
-- The sound is footsteps while you walk and a low hum while you stand still. It's off until someone asks for it, the option says so, and it plays only for a moment as you switch. It has to start 0.2 seconds before the switch, so it starts when the pointer heads for the tabs or you press Control or Command, and again if you come back with the pointer still on the tabs. After 2.5 seconds it stops, and if going to another app never opens anything, it stops trying. Never use one people can't hear.
+- The sound is footsteps while you walk and a low hum while you stand still. It's off until someone asks for it, the line under the option says so, and it plays only for a moment as you switch. It has to start 0.2 seconds before the switch, so it starts when the pointer heads for the tabs or you press Control or Command, and again if you come back with the pointer still on the tabs. After 2.5 seconds it stops, and if going to another app never opens anything, it stops trying. Never use one people can't hear.
+- An option gets one short line. Anything longer opens in a tooltip above it (`#1b2550`, border `#3a4676`), which moves nothing.
 - Chrome, Edge and Firefox can do it. Safari can't, so the button is hidden there.
 
 ## The leaderboard

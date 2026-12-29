@@ -172,9 +172,12 @@
 <div class="panel" id="panel" popover>
   <button id="still" type="button">Pause the hills</button>
   <div id="opening" hidden>
-    <label class="check"><input id="opens" type="checkbox" aria-describedby="opens-note allow-float"> Open small window by itself</label>
-    <p id="opens-note">When you switch tabs during a walk, until you’re back. Browsers require sound for this, so <strong>you’ll hear footsteps or a hum</strong> for a moment as you switch.</p>
-    <p id="allow-float">To let the window open, click the icon beside the address, then Site settings, and set “Automatic picture‑in‑picture” to Allow.</p>
+    <label class="check"><input id="opens" type="checkbox" aria-describedby="why-words"> Open small window by itself</label>
+    <button id="why" type="button" popovertarget="tip"><span id="why-words"></span> <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><circle cx="8" cy="8" r="6.75"/><path d="M8 7.25v4M8 4.75v.01"/></svg></button>
+    <div id="tip" popover>
+      <p>You’ll hear footsteps or a hum as you switch tabs. Browsers require it.</p>
+      <p id="allow-float">To let the window open, click the icon beside the address, then Site settings, and set “Automatic picture‑in‑picture” to Allow.</p>
+    </div>
   </div>
   <button id="pair" type="button">Pair an iPhone</button>
   <button id="disconnect" type="button" hidden>Disconnect this iPhone</button>

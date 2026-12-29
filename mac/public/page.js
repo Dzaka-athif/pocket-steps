@@ -402,7 +402,7 @@ function showOpening() {
   $('opening').hidden = !sound;
   $('opens').checked = Boolean(sound?.isOn);
   $('allow-float').hidden = remembered.floats;
-  $('opens').setAttribute('aria-describedby', remembered.floats ? 'opens-note' : 'opens-note allow-float');
+  $('why-words').textContent = remembered.floats ? 'Plays a short sound' : 'Plays a short sound, needs setup';
 }
 sound = createSound({
   isOn: remembered.opens,
@@ -423,6 +423,26 @@ $('opens').addEventListener('change', () => {
   if (!sound.isOn) remembered.floats = false; // turning it on again shows how to allow it
   showOpening();
 });
+// Its details open when you point at them, and stay while you go up to the browser's settings.
+let pointing = null;
+function explain() {
+  clearTimeout(pointing);
+  $('tip').showPopover({ source: $('why') });
+}
+$('why').addEventListener('mouseenter', () => (pointing = setTimeout(explain, 150)));
+$('why').addEventListener('mouseleave', () => clearTimeout(pointing));
+$('why').addEventListener('click', (event) => {
+  if (!event.detail) return; // from the keyboard, it opens and closes
+  event.preventDefault();
+  explain();
+});
+// Pointing at something else in the panel closes them, unless you were only passing over it.
+let passing = null;
+$('panel').addEventListener('mouseover', ({ target, currentTarget }) => {
+  clearTimeout(passing);
+  if (target !== currentTarget && !$('opening').contains(target)) passing = setTimeout(() => $('tip').hidePopover(), 500);
+});
+
 // One you opened yourself goes away too when you're back, but only if the next one opens by itself.
 document.addEventListener('visibilitychange', () => {
   if (!document.hidden && remembered.floats && sound?.isOn) small?.close();
