@@ -5,6 +5,7 @@ import { startHistory } from './history.js';
 import { locale } from './locale.js';
 import { createLandscape } from './landscape.js';
 import { qrPath, qrRows } from './qr.js';
+import { createSound } from './sound.js';
 import { cancelPairing, disconnect, hasDemo, lateMs, listen, startPairing, words as place } from './source.js';
 import { onView, viewNow } from './views.js';
 
@@ -24,6 +25,7 @@ let previous = null; // what the last message said, to notice changes
 
 const main = createLandscape($('land'), { space: $('space'), number: $('count'), footer: $('footer'), onArrive: flash });
 let small = null; // the window that stays on top, while it's open
+let sound = null; // what makes that window open by itself, where it can
 /** Every landscape on screen does the same thing. */
 const land = Object.fromEntries(
   ['setPace', 'setSteps', 'setBroken', 'setStill', 'ring'].map((name) => [
@@ -200,6 +202,7 @@ function renderWalk(walk, now) {
 
   const pace = walk.cadence || USUAL_PACE;
   land.setPace(isMoving ? pace : 0);
+  sound?.setPace(walk.ended || isLost ? null : isMoving ? pace : 0);
   land.setBroken(isLost);
   // A clock that keeps running would say everything is fine.
   const until = walk.ended ? walk.endedAt : isLost ? walk.lastMessageAt : now;
@@ -261,6 +264,10 @@ function render() {
   // Once there's a menu for them, they're in Options.
   $('links').hidden = !place.hasPages || !$('options').hidden;
   $('float').hidden = !canFloat || (!small && $('options').hidden);
+  const isWaiting = Boolean(sound?.needsClick) && showsWalk && !walk.ended;
+  if (!isWaiting && document.activeElement === $('ready')) $('float').focus();
+  $('ready').hidden = !isWaiting;
+  if (!showsWalk) sound?.setPace(null);
   $('waiting').hidden = showsWalk || !state || !serverUp || view !== 'walk';
 
   showProblem(serverUp || !state ? null : place.lost, place.lostHelp);
@@ -339,40 +346,47 @@ confirmFirst('disconnect', 'Forget it and its history? Press again', async () =>
   $('waiting-title').focus();
 });
 
-$('float').addEventListener('click', async () => {
-  if (small) {
-    small.close();
-    return;
-  }
+$('float').addEventListener('click', () => (small ? small.close() : float()));
+/** Says whether the small window is open now. */
+async function float() {
   // Browsers can refuse, for example when another site already has one open.
   small = await openFloat({ isStill: isHeldStill, onClose: closed }).catch(() => null);
-  if (!small) return;
+  if (!small) return false;
   set('float', 'Close small window');
+  sound?.rest(true);
   // Browsers slow this page's timers right down when it's hidden, but not the small window's.
   small.view.setInterval(render, 500);
   render();
-});
+  return true;
+}
 function closed() {
   small = null;
   set('float', 'Keep on top');
+  sound?.rest(false);
   render();
 }
 
 // Some browsers refuse to remember anything, which is no reason to stop.
-const remembered = {
-  get still() {
+const remember = (name) => ({
+  get() {
     try {
-      return Boolean(localStorage.getItem('still'));
+      return Boolean(localStorage.getItem(name));
     } catch {
       return false;
     }
   },
-  set still(isStill) {
+  set(is) {
     try {
-      localStorage.setItem('still', isStill ? '1' : '');
+      localStorage.setItem(name, is ? '1' : '');
     } catch {}
   },
-};
+});
+const remembered = Object.defineProperties({}, {
+  still: remember('still'),
+  opens: remember('opens'), // you asked for the small window to open by itself
+  floats: remember('floats'), // the small window has opened by itself before
+  covers: remember('covers'), // and also when another app covered the page
+});
 let isHeldStill = remembered.still;
 function holdStill(isStill) {
   isHeldStill = isStill;
@@ -382,3 +396,34 @@ function holdStill(isStill) {
 }
 $('still').addEventListener('click', () => holdStill(!isHeldStill));
 holdStill(isHeldStill);
+
+// Opening the small window by itself, for people who ask for it. It comes with a short sound.
+function showOpening() {
+  $('opening').hidden = !sound;
+  $('opens').checked = Boolean(sound?.isOn);
+  $('allow-float').hidden = remembered.floats;
+  $('opens').setAttribute('aria-describedby', remembered.floats ? 'opens-note' : 'opens-note allow-float');
+}
+sound = createSound({
+  isOn: remembered.opens,
+  opensCovered: remembered.covers,
+  onCovered: () => (remembered.covers = true),
+  // The browser asks for this when you switch to another tab, and closes the window when you're back.
+  onLeave: async (isByItself) => {
+    if (small || !(await float()) || !isByItself) return;
+    remembered.floats = true;
+    showOpening();
+  },
+});
+showOpening();
+$('ready').addEventListener('click', render); // any click will do, so it only has to go away
+$('opens').addEventListener('change', () => {
+  sound.toggle();
+  remembered.opens = sound.isOn;
+  if (!sound.isOn) remembered.floats = false; // turning it on again shows how to allow it
+  showOpening();
+});
+// One you opened yourself goes away too when you're back, but only if the next one opens by itself.
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && remembered.floats && sound?.isOn) small?.close();
+});

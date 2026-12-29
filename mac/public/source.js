@@ -14,6 +14,7 @@ export const words = {
   invite: ({ name, invite }) => `Walk with me in “${name}” on StepHum. Get it from https://github.com/Dzaka-athif/pocket-steps, then open Leaderboard on the page and join with this invite code: ${invite}`,
 };
 export const hasDemo = false;
+export const hasSound = false; // browsers only open the small window by themselves for websites
 export const lateMs = 6000; // the iPhone sends something every 2 seconds
 
 /** `onState` is told everything there is to show, about every 2 seconds. */

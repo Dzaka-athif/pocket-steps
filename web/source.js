@@ -19,6 +19,7 @@ export const words = {
   hasPages: true, // privacy and help
 };
 export const hasDemo = true;
+export const hasSound = true;
 export const lateMs = 14_000; // the iPhone sends something at least every 10 seconds
 
 // The other views may ask for something before the page listens.

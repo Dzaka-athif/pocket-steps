@@ -31,6 +31,8 @@ With a free account the app stops opening after 7 days. Press Run in Xcode again
 
 They don't need to be on the same Wi-Fi. The iPhone works with one browser at a time, so to move to another computer, tap the scan button at the top of the app and scan the code there. To disconnect, open **Options** on the page and choose **Disconnect this iPhone**, or tap the words at the top of the iPhone app and choose **Disconnect the web page**. Both delete the history that the browser kept. If the page is closed, that happens when it's next open while the app is running.
 
+In Chrome and Edge, the small window can open when you switch tabs during a walk, and close when you're back. Turn on **Open small window by itself** in **Options**. Then click the icon beside the address, choose **Site settings**, and set **Automatic picture-in-picture** to **Allow**. Browsers require sound for this, so you'll hear footsteps or a hum for a moment as you switch. After a reload, click anywhere on the page once. To also open it when another window covers the page, Chrome 159 needs `chrome://flags/#auto-picture-in-picture-on-window-occluded`. `web/make-sounds.mjs` makes the sounds.
+
 The iPhone can be connected to the website and to a Mac at the same time. The rest of this page up to **Your past year** is about the Mac.
 
 ## Pair your iPhone with your Mac (once)

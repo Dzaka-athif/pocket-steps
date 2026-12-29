@@ -223,7 +223,8 @@ function createPainter(canvas) {
 
 // --- The landscape itself ---------------------------------------------------
 
-/** `space` is the empty element the ground should fill, and `number` stands on the skyline above it. */
+/** `space` is the empty element the ground should fill, and `number` stands on the skyline above it.
+    The ground fades out before it reaches `footer`. Without one, it runs to the bottom edge. */
 export function createLandscape(canvas, { space, number, footer, onArrive }) {
   // The canvas may be in the small window, which has its own clock and size, and
   // keeps drawing while this page is hidden behind another tab.
@@ -242,6 +243,7 @@ export function createLandscape(canvas, { space, number, footer, onArrive }) {
   let fadeTo = 0;
   let feet = 0; // where the number or the chart stands
   let drop = 0; // room between the number and the valley, which the peaks grow into
+  const soft = footer ? 14 : 5; // how gently, in pixels. The small window has little room.
   let ceiling = 0; // hills and waves may cover the number's feet, and no more
   let wide = 6;
   let colGap = 0.2;
@@ -280,8 +282,10 @@ export function createLandscape(canvas, { space, number, footer, onArrive }) {
   function aim() {
     const farthest = NEAR + ROWS * ROW_GAP;
     const skyline = feet + drop * (0.12 + 0.88 * grown);
-    horizon = (skyline - (height * NEAR) / farthest) / (1 - NEAR / farthest);
-    scale = (Math.max(60, height - horizon) * NEAR) / EYE;
+    // The nearest lines are fading out. With nothing below them, they do that past the edge.
+    const floor = footer ? height : feet + (height - feet) * 1.35;
+    horizon = (skyline - (floor * NEAR) / farthest) / (1 - NEAR / farthest);
+    scale = (Math.max(60, floor - horizon) * NEAR) / EYE;
     root.style.setProperty('--horizon', `${skyline.toFixed(1)}px`);
     root.style.setProperty('--dawn', warmth().toFixed(3));
   }
@@ -303,7 +307,7 @@ export function createLandscape(canvas, { space, number, footer, onArrive }) {
   }
 
   /** Slows down smoothly as it nears the top, so the ground never hides the number. */
-  const under = (top, y) => (y > top + 14 ? y : top + 14 * Math.exp((y - top - 14) / 14));
+  const under = (top, y) => (y > top + soft ? y : top + soft * Math.exp((y - top - soft) / soft));
   const place = (rest, lift, z) => under(ceiling, horizon + (scale * (EYE - rest * amplitude() * nearby(z) - lift)) / z);
 
   function measure(row, x) {
@@ -590,13 +594,13 @@ export function createLandscape(canvas, { space, number, footer, onArrive }) {
     ratio = sharp;
     const size = number.offsetParent === null ? 0 : parseFloat(view.getComputedStyle(number).fontSize);
     const top = space.getBoundingClientRect().top;
-    const end = footer.getBoundingClientRect().top + 8;
+    const end = footer ? footer.getBoundingClientRect().top + 8 : height * 2;
     const spot = {
       feet: top,
       ceiling: top - size * 0.04, // any higher and 5,006 loses its comma's tail and reads 5.006
-      drop: clamp((height - top) * 0.14, 8, 78),
+      drop: footer ? clamp((height - top) * 0.14, 8, 78) : clamp((height - top) * 0.3, 18, 78),
       fadeTo: end,
-      fadeFrom: Math.min(end - 90, top + (height - top) * 0.55),
+      fadeFrom: footer ? Math.min(end - 90, top + (height - top) * 0.55) : height,
     };
     // Another view needs the ground somewhere else. When the page itself changes size,
     // or has only just opened, the ground goes straight there.
@@ -626,7 +630,7 @@ export function createLandscape(canvas, { space, number, footer, onArrive }) {
   }
   const watcher = new view.ResizeObserver(resize);
   watcher.observe(space);
-  watcher.observe(footer);
+  if (footer) watcher.observe(footer);
   watcher.observe(root);
   view.addEventListener('resize', resize);
   reduced.addEventListener('change', change);

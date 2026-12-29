@@ -34,13 +34,12 @@ export async function openFloat({ isStill, onClose }) {
   const count = add('div', 'count');
   count.setAttribute('aria-hidden', 'true');
   const space = add('div', 'space');
-  const end = add('div', 'end');
   const canvas = add('canvas', 'land');
   canvas.setAttribute('aria-hidden', 'true');
 
   const flash = () =>
     sky.animate([{ opacity: 0 }, { opacity: 1, offset: 0.18 }, { opacity: 0 }], { duration: 1600, easing: 'ease-out', pseudoElement: '::after' });
-  const land = createLandscape(canvas, { space, number: count, footer: end, onArrive: flash });
+  const land = createLandscape(canvas, { space, number: count, onArrive: flash });
   land.setStill(isStill);
   const roll = createDigits(count);
   const set = (element, text) => {

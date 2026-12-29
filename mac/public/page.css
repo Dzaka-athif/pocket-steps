@@ -135,6 +135,7 @@ dd { font-variant-numeric: tabular-nums; }
 button { width: fit-content; padding: 0.5rem 0; border: 0; background: none; color: var(--quiet); font: inherit; text-align: start; cursor: pointer; }
 .actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0 1.5rem; margin-inline-start: auto; }
 footer button { font-size: 0.875rem; }
+#ready { color: var(--ink); }
 .waiting button { min-height: 2.75rem; color: var(--ink); text-decoration: underline var(--blue); text-underline-offset: 0.25em; }
 
 .panel {
@@ -156,6 +157,11 @@ footer button { font-size: 0.875rem; }
 .panel dl div { display: flex; justify-content: space-between; gap: 1rem; }
 .panel dd { color: var(--ink); font-size: 0.875rem; }
 .links a { display: inline-block; min-height: 2.75rem; margin-inline-end: 1.25rem; padding-block: 0.625rem; color: var(--blue); text-decoration: none; pointer-events: auto; }
+#opening label { color: var(--ink); font-size: 1rem; }
+#opening p { margin-bottom: 0.625rem; }
+#opening strong { color: var(--ink); font-weight: inherit; }
+/* A lighter edge at the bottom while there's more to scroll to. */
+#panel { background: linear-gradient(#131b3a, #131b3a) local bottom / 100% 1.5rem no-repeat, linear-gradient(transparent, #2a3357) bottom / 100% 1.5rem no-repeat, #131b3a; }
 .panel .links { margin-bottom: -0.5rem; font-size: 1rem; }
 footer .links { font-size: 0.875rem; }
 footer .links a { color: var(--quiet); }
@@ -329,8 +335,8 @@ body:has(#join:not([hidden])):not([data-view=walk], .float) { height: auto; }
 .board .view-problem:not(:empty) { margin-top: 0.25rem; }
 .board form p { margin-top: -0.375rem; }
 .board code { flex: 1; min-width: 0; color: var(--ink); font-size: 0.875rem; overflow-wrap: anywhere; user-select: all; -webkit-user-select: all; }
-.board .check { display: flex; align-items: center; gap: 0.5rem; min-height: 2.75rem; }
-.board .check input { width: 1.125rem; height: 1.125rem; margin: 0; accent-color: var(--blue); }
+.panel .check { display: flex; align-items: center; gap: 0.5rem; min-height: 2.75rem; }
+.panel .check input { width: 1.125rem; height: 1.125rem; margin: 0; accent-color: var(--blue); }
 
 @media (hover: hover) and (pointer: fine) {
   button:hover, .sheet button:hover, nav a:hover, .links a:hover, fieldset label:hover { color: var(--ink); }
@@ -355,6 +361,10 @@ button:active, nav a:active, .links a:active, .waiting a:active, fieldset label:
   .board { bottom: 5.75rem; max-height: calc(100svh - 6.75rem); }
   footer button, .choices label, .stats button { min-height: 2.75rem; }
   .stats button { margin-bottom: -0.25rem; }
+}
+/* Zoomed in, or very short: the panel covers the figures while it's open. */
+@media (max-width: 40rem) and (max-height: 30rem) {
+  #panel { bottom: 3.75rem; max-height: calc(100svh - 4.75rem); }
 }
 /* One column: the list goes under the chart, and the page scrolls. */
 @media (max-width: 56rem) {
@@ -445,6 +455,8 @@ button:active, nav a:active, .links a:active, .waiting a:active, fieldset label:
 .float .short { --count: min(33vw, 52svh); }
 .float .long { --count: min(20.5vw, 52svh); }
 .float .words { position: relative; z-index: 3; display: flex; justify-content: space-between; gap: 0.75rem; pointer-events: none; font-size: clamp(0.8125rem, 4.2vw, 1.5rem); font-weight: 600; line-height: 1.4; font-variant-numeric: tabular-nums; }
+body.float .sky { opacity: 1; }
+body.float.stale .sky { opacity: 0.35; }
 .float .live { color: var(--ember); }
 .float .time { flex: none; margin-right: auto; font-weight: 400; }
 .float .time:empty { display: none; }

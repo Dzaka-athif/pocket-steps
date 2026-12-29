@@ -219,6 +219,7 @@ export async function startServer({
     '/periods.js': ['periods.js', 'text/javascript; charset=utf-8'],
     '/history.js': ['history.js', 'text/javascript; charset=utf-8'],
     '/float.js': ['float.js', 'text/javascript; charset=utf-8'],
+    '/sound.js': ['sound.js', 'text/javascript; charset=utf-8'],
     '/source.js': ['source.js', 'text/javascript; charset=utf-8'],
     '/qr.js': ['qr.js', 'text/javascript; charset=utf-8'],
     '/locale.js': ['locale.js', 'text/javascript; charset=utf-8'],

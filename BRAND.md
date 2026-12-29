@@ -63,7 +63,9 @@ Walk, History and Leaderboard are three views of the same landscape, chosen at t
 - It says what's wrong in a few words ("No signal for 0:17"), dims, and breaks up its lines.
 - It draws half as many lines, because at that size the rest blur together.
 - It runs on its own clock. Browsers slow the page's timers when its tab is hidden.
-- Browsers open it only on a click. Google Meet's opens by itself because Chrome allows that for pages using the camera or microphone, or playing sound. Never fake one of those to get it.
+- The ground runs to the bottom edge. It only fades out where there are figures below it.
+- It opens on a click, or by itself when you leave the tab if you turn that on in Options. Browsers only allow the second on a website that's playing sound, so the Mac version doesn't have it.
+- The sound is footsteps while you walk and a low hum while you stand still. It's off until someone asks for it, the option says so, and it plays only for a moment as you switch. It has to start 0.2 seconds before the switch, so it starts when the pointer heads for the tabs or you press Control or Command, and again if you come back with the pointer still on the tabs. After 2.5 seconds it stops, and if going to another app never opens anything, it stops trying. Never use one people can't hear.
 - Chrome, Edge and Firefox can do it. Safari can't, so the button is hidden there.
 
 ## The leaderboard

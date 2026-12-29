@@ -19,6 +19,8 @@ await copy({
   'link.js': 'link.js',
   'receiver.js': 'receiver.js',
   'source.js': 'source.js',
+  'hum.ogg': 'hum.ogg',
+  'steps.ogg': 'steps.ogg',
   'store.js': 'store.js',
   'tick.js': 'tick.js',
   'pages.css': 'pages/pages.css',
@@ -32,6 +34,8 @@ await copy({
   'demo/boards.js': '../mac/boards.mjs',
   'demo/pretend.js': '../mac/pretend.mjs',
   'demo/source.js': '../demo/source.js',
+  'demo/hum.ogg': 'hum.ogg',
+  'demo/steps.ogg': 'steps.ogg',
   'demo/demo.css': '../demo/demo.css',
 });
 
