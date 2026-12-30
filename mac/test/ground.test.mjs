@@ -40,3 +40,21 @@ test('walking brings ripples a row closer', () => {
   assert.equal(ground.lift[4 * 120 + 7], 1);
   assert.equal(most(ground.lift.slice(-120)), 0);
 });
+
+test('ground that was pulled can be pulled again at once, and soon settles', () => {
+  const ground = make();
+  const finger = { col: 60, row: 10, radius: 1, lift: 6 };
+  const center = 10 * 120 + 60;
+  const heights = [];
+  for (let pull = 0; pull < 4; pull++) {
+    for (let i = 0; i < 20; i++) ground.advance(1 / 60, finger);
+    heights.push(ground.lift[center]);
+    assert.ok(ground.pulled[center] > 0.9);
+    for (let i = 0; i < 9; i++) ground.advance(1 / 60);
+  }
+  assert.ok(Math.min(...heights) > 4.8 && Math.max(...heights) - Math.min(...heights) < 0.1, `each goes as high: ${heights}`);
+  ground.advance(3);
+  assert.ok(most(ground.lift) < 0.2);
+  for (let i = 0; i < 600; i++) ground.advance(1 / 60);
+  assert.ok(ground.isResting());
+});

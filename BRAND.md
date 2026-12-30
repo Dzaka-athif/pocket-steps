@@ -35,6 +35,7 @@ What the number is and whether it's live, then the count standing on the skyline
 Walk, History and Leaderboard are three views of the same landscape, chosen at the top. Each has one big figure and one horizon. When you leave Walk, the live count moves up beside its name, in ember, so it's never out of view. Changing view glides the horizon to its new place while the hills sink and rise again. Changing again halfway carries on from there, never in a jump. The title, footer and menu never move.
 
 - Hills stand in front of the number but only reach the tail of its comma. If they hide it, 5,006 reads as 5.006.
+- Only a hill in your hand may rise over the number, never past its top. The part in front of the digits is see-through, like warm glass, so the count and its comma can always be read.
 - Peaks need room to stand up. If they're squeezed under a limit they turn into one flat edge.
 - Hills sink as they reach you, or one would block the view.
 
@@ -49,7 +50,7 @@ Walk, History and Leaderboard are three views of the same landscape, chosen at t
 - You move forward only while steps arrive, at the last pace the phone reported.
 - Bright for the first 10 seconds, then dimmer, so an hour in the corner of your eye stays comfortable.
 - When a walk starts and ends, every 1,000 steps and when a phone connects, one band of light rolls to the horizon and lights the sky. This is the only big moment. A second one waits for the first to arrive.
-- Touch always wins: the ground follows the finger, then ripples for a few seconds. A tap dents it.
+- Touch always wins: the ground follows the finger, then ripples for a few seconds. A tap dents it. Pulling gets harder the higher a hill goes. It never hits a wall, and a second pull right after the first goes just as high.
 - A passing mouse leaves a light wake, always gentler than a tap, because people cross the page while working. Moves under 3 pixels are ignored: a walking pad shakes the desk.
 - Digits roll only when real steps arrive, and settle without bouncing. When the number starts counting something else, from a walk to the day or back, the new one fades in instead. Never animate the count to look more live than it is.
 - Ease every change. Anything that jumps in a single frame looks like lag.

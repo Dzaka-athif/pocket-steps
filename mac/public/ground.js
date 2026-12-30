@@ -5,7 +5,10 @@ const SPREAD = 5; // how fast a ripple travels, in ground units per second
 const RETURN = 11; // how hard the ground is drawn back to rest
 const DAMPING = 1.1;
 const SMOOTHING = 0.0025; // takes out jagged ripples quickly
-const LIMIT = 4; // never throw the ground further than this
+const HIGHEST = 8; // never throw the ground further up than this
+const DEEPEST = -4; // or down
+const CALM = 3; // ground that was pulled settles sooner, ready for the next pull
+const FORGET = 1.6; // how fast it forgets it was pulled
 // Always step by the same amount. Uneven steps feed energy in until it flies apart.
 const STEP = 1 / 240;
 
@@ -14,6 +17,7 @@ export function createGround(rows, cols, rowGap, colGap) {
   const lift = new Float32Array(size); // how far each point is from rest
   const speed = new Float32Array(size);
   const push = new Float32Array(size);
+  const pulled = new Float32Array(size); // how much each point has been in someone's hand, 0 to 1
   const across = (SPREAD / colGap) ** 2;
   const along = (SPREAD / rowGap) ** 2;
   let owed = 0;
@@ -40,12 +44,12 @@ export function createGround(rows, cols, rowGap, colGap) {
         const bendAcross = across * (lift[i + left] - 2 * lift[i] + lift[i + right]);
         const bendAlong = along * (lift[i + near] - 2 * lift[i] + lift[i + far]);
         const drag = across * (speed[i + left] - 2 * speed[i] + speed[i + right]) + along * (speed[i + near] - 2 * speed[i] + speed[i + far]);
-        push[i] = bendAcross + bendAlong + SMOOTHING * drag - RETURN * lift[i] - DAMPING * speed[i];
+        push[i] = bendAcross + bendAlong + SMOOTHING * drag - RETURN * lift[i] - (DAMPING + CALM * pulled[i]) * speed[i];
       }
     }
     for (let i = 0; i < size; i++) {
       speed[i] += push[i] * STEP;
-      lift[i] = Math.max(-LIMIT, Math.min(LIMIT, lift[i] + speed[i] * STEP));
+      lift[i] = Math.max(DEEPEST, Math.min(HIGHEST, lift[i] + speed[i] * STEP));
     }
     if (finger) {
       around(finger.col, finger.row, finger.radius, (i, near) => {
@@ -61,8 +65,15 @@ export function createGround(rows, cols, rowGap, colGap) {
     cols,
     lift,
     speed,
+    pulled,
     /** Move forward in time. `finger` is where it's being held, if anywhere. */
     advance(seconds, finger = null) {
+      for (let i = 0; i < size; i++) pulled[i] = pulled[i] < 0.004 ? 0 : pulled[i] * Math.exp(-FORGET * seconds);
+      if (finger) {
+        // Eased in, so a hill that was kept low doesn't pop up when it's touched.
+        const soon = 1 - Math.exp(-14 * seconds);
+        around(finger.col, finger.row, finger.radius * 2, (i, near) => (pulled[i] += Math.max(0, near - pulled[i]) * soon));
+      }
       for (owed += seconds; owed >= STEP; owed -= STEP) step(finger);
     },
     /** Force is the speed given to the center, upwards if positive. */
@@ -71,11 +82,11 @@ export function createGround(rows, cols, rowGap, colGap) {
     },
     /** Everything moves one row closer, and a flat row appears in the distance. */
     approach() {
-      for (const values of [lift, speed]) {
+      for (const values of [lift, speed, pulled]) {
         values.copyWithin(0, cols);
         values.fill(0, size - cols);
       }
     },
-    isResting: () => lift.every((l) => Math.abs(l) < 0.004) && speed.every((s) => Math.abs(s) < 0.03),
+    isResting: () => pulled.every((p) => p === 0) && lift.every((l) => Math.abs(l) < 0.004) && speed.every((s) => Math.abs(s) < 0.03),
   };
 }

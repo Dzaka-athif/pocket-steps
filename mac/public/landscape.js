@@ -11,6 +11,7 @@ const STRIDE = 0.42; // ground covered by one step
 const FOOTFALL = { radius: 0.6, force: -5.5 }; // how each step lands
 const SMALL_FOOTFALL = { radius: 1.8, force: -9 }; // wider and harder, or you'd miss it in the small window
 const LIVELY_MS = 10_000; // bright and springy when a walk starts, then calmer
+const HIGHEST = 7; // how far a hill can be pulled up, in ground units
 const NUDGE = 3; // smaller moves are a shaking desk, not a person
 const TAP_MS = 250;
 const GLIDE_S = 0.7; // the horizon's way to where another view needs it
@@ -80,6 +81,7 @@ uniform float wide;
 uniform float lost;
 uniform vec3 fade; // y where the front starts to darken, y where it ends, pixel ratio
 uniform float tall;
+uniform vec4 veil; // over the number: y where that starts, how tall a comma's tail is, 0 to draw all but that or 1 for only that, how far a hill is pulled
 float grain(vec2 p) { return fract(sin(dot(floor(p), vec2(12.9898, 78.233))) * 43758.5453); }
 void main() {
   float y = tall - gl_FragCoord.y;
@@ -106,7 +108,12 @@ void main() {
     color += speck * 0.035 * (0.4 + lit);
     color = mix(color, glow * 0.62, air);
     color = mix(color, night, max(front, lost * 0.8));
-    gl_FragColor = vec4(color, 1.0) * haze;
+    // A hill pulled over the number is thin enough to read through, like warm glass.
+    // It thins out a little lower down, so a comma keeps its tail.
+    float over = 1.0 - smoothstep(veil.x - veil.y, veil.x, y);
+    over = max(over, (1.0 - smoothstep(veil.x, veil.x + veil.y, y)) * smoothstep(0.3, 0.8, v.y) * veil.w);
+    color += ember * 0.55 * veil.z;
+    gl_FragColor = vec4(color, 1.0) * haze * (veil.z < 0.5 ? 1.0 - over : over * 0.42);
     return;
   }
   float crest = smoothstep(0.5, 1.02, v.x);
@@ -153,7 +160,7 @@ function createPainter(canvas) {
     gl.bindAttribLocation(program, 1, 'look');
     gl.linkProgram(program);
     gl.useProgram(program);
-    uniforms = Object.fromEntries(['view', 'isLine', 'bright', 'dawn', 'warm', 'sweep', 'wide', 'lost', 'fade', 'tall'].map((name) => [name, gl.getUniformLocation(program, name)]));
+    uniforms = Object.fromEntries(['view', 'isLine', 'bright', 'dawn', 'warm', 'sweep', 'wide', 'lost', 'fade', 'tall', 'veil'].map((name) => [name, gl.getUniformLocation(program, name)]));
     // Far to near, so the distance shows through the haze.
     const ground = [];
     const strokes = [];
@@ -202,7 +209,7 @@ function createPainter(canvas) {
     },
     setUp,
     close: () => gl.getExtension('WEBGL_lose_context')?.loseContext(),
-    paint({ width, height, ratio, bright, dawn, warm, sweep, lost, fadeFrom, fadeTo }) {
+    paint({ width, height, ratio, bright, dawn, warm, sweep, lost, fadeFrom, fadeTo, ceiling, tail, pulled }) {
       if (gl.isContextLost()) return;
       gl.viewport(0, 0, canvas.width, canvas.height);
       gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
@@ -215,8 +222,15 @@ function createPainter(canvas) {
       gl.uniform1f(uniforms.lost, lost);
       gl.uniform3f(uniforms.fade, fadeFrom * ratio, fadeTo * ratio, ratio);
       gl.uniform1f(uniforms.tall, canvas.height);
+      const veil = (isOver) => gl.uniform4f(uniforms.veil, pulled ? ceiling * ratio : -1e4, tail * ratio, isOver, pulled);
+      veil(0);
       pass(buffers.surface, surface, buffers.ground, 0);
       gl.depthMask(false);
+      if (pulled) {
+        // Only the front of it, or its far side would add up to something solid.
+        veil(1);
+        pass(buffers.surface, surface, buffers.ground, 0);
+      }
       pass(buffers.lines, lines, buffers.strokes, 1);
       gl.depthMask(true);
     },
@@ -248,6 +262,7 @@ export function createLandscape(canvas, { space, number, footer, onArrive }) {
   const soft = footer ? 14 : 5; // how gently, in pixels. The small window has little room.
   const footfall = footer ? FOOTFALL : SMALL_FOOTFALL;
   let ceiling = 0; // hills and waves may cover the number's feet, and no more
+  let reach = 0; // but one you pull goes this much higher, to the top of the number
   let wide = 6;
   let colGap = 0.2;
   let ground = null;
@@ -273,7 +288,7 @@ export function createLandscape(canvas, { space, number, footer, onArrive }) {
   let frame = null;
   let pointer = null;
   let glide = null; // { from, to, start, at, isFar } while the horizon moves to where another view needs it
-  let finger = null; // { x, y, z, touchedAt, moved } while holding the ground
+  let finger = null; // { x, y, z, slip, extra, touchedAt, moved } while holding the ground
 
   const amplitude = () => (0.9 + (1.55 + 0.31 * (wide - 1.8)) * grown) * rise * (2 - rise) * sunk();
   // On the way to another view the hills sink, and come up again at the new horizon.
@@ -312,7 +327,20 @@ export function createLandscape(canvas, { space, number, footer, onArrive }) {
 
   /** Slows down smoothly as it nears the top, so the ground never hides the number. */
   const under = (top, y) => (y > top + soft ? y : top + soft * Math.exp((y - top - soft) / soft));
-  const place = (rest, lift, z) => under(ceiling, horizon + (scale * (EYE - rest * amplitude() * nearby(z) - lift)) / z);
+  const place = (rest, lift, z, pulled) => {
+    const y = horizon + (scale * (EYE - rest * amplitude() * nearby(z) - lift)) / z;
+    const low = under(ceiling, y);
+    return pulled > 0 && y < ceiling + soft ? low + (under(ceiling - reach, y) - low) * Math.min(1, pulled) : low;
+  };
+  /** The lift that brings the ground to this height on screen: `place`, backwards. */
+  const liftFor = (y, rest, z) => {
+    const top = ceiling - reach;
+    const free = y > top + soft ? y : top + soft + soft * Math.log(Math.max(0.05, (y - top) / soft));
+    return EYE - rest * amplitude() * nearby(z) - ((free - horizon) * z) / scale;
+  };
+  /** It gets harder to pull the higher it goes, instead of hitting a wall. */
+  const stretched = (y) => (y > ceiling || !reach ? y : ceiling - reach * (1 - Math.exp((y - ceiling) / reach)));
+  const unstretched = (y) => (y > ceiling || !reach ? y : ceiling + reach * Math.log(Math.max(0.1, 1 - (ceiling - y) / reach)));
 
   function measure(row, x) {
     const z = distance(row);
@@ -323,7 +351,7 @@ export function createLandscape(canvas, { space, number, footer, onArrive }) {
     const rest = sample(base, i, t);
     const lift = sample(ground.lift, i, t);
     const pace = ground.speed[i] + (ground.speed[i + 1] - ground.speed[i]) * t;
-    return { z, col, rest, lift, pace, y: place(rest, lift, z) };
+    return { z, col, rest, lift, pace, y: place(rest, lift, z, sample(ground.pulled, i, t)) };
   }
 
   function draw() {
@@ -332,6 +360,8 @@ export function createLandscape(canvas, { space, number, footer, onArrive }) {
     const gap = (width + 40) / (across - 1);
     // In the small window every line would blur into the next, so draw half, finer.
     const isTiny = height - feet < 160;
+    const mostPulled = ground.pulled.reduce((most, value) => Math.max(most, value), 0);
+    const isPulled = mostPulled > 0;
     for (let r = 0; r < ROWS; r++) {
       const z = distance(r);
       const deep = clamp((r - crossed + 1) / (ROWS + 1), 0, 1);
@@ -348,7 +378,7 @@ export function createLandscape(canvas, { space, number, footer, onArrive }) {
         const rest = sample(base, g, t);
         const lift = sample(ground.lift, g, t);
         const p = r * across + i;
-        heights[p] = place(rest, lift, z);
+        heights[p] = place(rest, lift, z, isPulled ? sample(ground.pulled, g, t) : 0);
         const s = p * FLOATS;
         const pace = ground.speed[g] + (ground.speed[g + 1] - ground.speed[g]) * t;
         surface[s] = -20 + i * gap;
@@ -384,7 +414,7 @@ export function createLandscape(canvas, { space, number, footer, onArrive }) {
       surface[i * FLOATS + 1] = height + 20;
       surface.fill(0, i * FLOATS + 3, i * FLOATS + 6);
     }
-    painter.paint({ width, height, ratio, bright, dawn: grown, warm: warmth(), sweep: wave === null ? -9 : wave / (ROWS * ROW_GAP), lost, fadeFrom, fadeTo });
+    painter.paint({ width, height, ratio, bright, dawn: grown, warm: warmth(), sweep: wave === null ? -9 : wave / (ROWS * ROW_GAP), lost, fadeFrom, fadeTo, ceiling, tail: Math.max(1, reach * 0.2), pulled: mostPulled });
   }
 
   function advance(seconds, now) {
@@ -448,8 +478,12 @@ export function createLandscape(canvas, { space, number, footer, onArrive }) {
     if (finger) {
       const row = clamp((finger.z - NEAR) / ROW_GAP + crossed, 1, ROWS - 2);
       const here = measure(Math.round(row), finger.x);
-      const wanted = here.lift + ((here.y - finger.y) * finger.z) / scale;
-      hold = { col: columnAt(finger.x, finger.z), row, radius: 0.5 + finger.z * 0.055, lift: clamp(wanted, -2.2, 3.2) };
+      // Caught high up, a hill stays there, then eases to where a pull would have put it.
+      finger.slip *= Math.exp(-3 * seconds);
+      const wanted = liftFor(stretched(finger.y + finger.slip), here.rest, finger.z);
+      // The ground pulls back, so pull a little harder until the hill is under the hand.
+      finger.extra = clamp(finger.extra + (wanted - here.lift) * Math.min(1, seconds * 12), -1.5, 1.5);
+      hold = { col: columnAt(finger.x, finger.z), row, radius: 0.5 + finger.z * 0.055, lift: clamp(wanted + finger.extra, -2.2, reach ? HIGHEST : 3.2) };
     }
     ground.advance(seconds, hold);
     return speed === target && !glide && rise === 1 && grown === growTo && lost === (isLost ? 1 : 0) && bright === (isMoving ? 0.66 : 0.3) && (!isMoving || target === 0);
@@ -491,6 +525,7 @@ export function createLandscape(canvas, { space, number, footer, onArrive }) {
     bright = target > 0 ? 0.8 : 0.3;
     ground?.lift.fill(0);
     ground?.speed.fill(0);
+    ground?.pulled.fill(0);
     draw();
   }
   const change = () => {
@@ -524,7 +559,7 @@ export function createLandscape(canvas, { space, number, footer, onArrive }) {
     canvas.setPointerCapture(event.pointerId);
     canvas.classList.add('held');
     // Start from where the ground is, so catching it never makes it jump.
-    finger = { x: now.x, y: now.y, z: spot.z, touchedAt: now.at, moved: 0 };
+    finger = { x: now.x, y: now.y, z: spot.z, slip: unstretched(now.y) - now.y, extra: 0, touchedAt: now.at, moved: 0 };
     change();
   });
   canvas.addEventListener('pointermove', (event) => {
@@ -563,6 +598,12 @@ export function createLandscape(canvas, { space, number, footer, onArrive }) {
     change();
   });
   canvas.addEventListener('pointercancel', letGo);
+  // Something else took the mouse, so there may never be a pointerup.
+  canvas.addEventListener('lostpointercapture', () => {
+    if (!finger) return;
+    letGo();
+    change();
+  });
   canvas.addEventListener('pointerleave', () => {
     if (!finger) pointer = null;
   });
@@ -571,12 +612,12 @@ export function createLandscape(canvas, { space, number, footer, onArrive }) {
 
   /** Puts the ground somewhere: its horizon, and where it fades out. */
   function put(spot) {
-    ({ feet, ceiling, drop, fadeFrom, fadeTo } = spot);
+    ({ feet, ceiling, reach, drop, fadeFrom, fadeTo } = spot);
     aim();
   }
   /** Makes enough ground to fill the page from there. */
   function lay(spot) {
-    const now = { feet, ceiling, drop, fadeFrom, fadeTo };
+    const now = { feet, ceiling, reach, drop, fadeFrom, fadeTo };
     put(spot);
     const widest = ((width + 60) * (NEAR + ROWS * ROW_GAP)) / scale;
     put(now);
@@ -604,6 +645,7 @@ export function createLandscape(canvas, { space, number, footer, onArrive }) {
     const spot = {
       feet: top,
       ceiling: top - size * 0.04, // any higher and 5,006 loses its comma's tail and reads 5.006
+      reach: size * 0.72,
       drop: footer ? clamp((height - top) * 0.14, 8, 78) : clamp((height - top) * 0.3, 18, 78),
       fadeTo: end,
       fadeFrom: footer ? Math.min(end - 90, top + (height - top) * 0.55) : height,
@@ -611,13 +653,13 @@ export function createLandscape(canvas, { space, number, footer, onArrive }) {
     // Another view needs the ground somewhere else. When the page itself changes size,
     // or has only just opened, the ground goes straight there.
     if (isSameSize && rise > 0.3 && !reduced.matches) {
-      const there = glide?.to ?? { feet, ceiling, drop, fadeFrom, fadeTo };
+      const there = glide?.to ?? { feet, ceiling, reach, drop, fadeFrom, fadeTo };
       if (Object.keys(spot).every((key) => Math.abs(spot[key] - there[key]) < 0.5)) return;
       const isFar = Math.abs(spot.feet - feet) > 14 || sunk() < 1;
       // Changing again halfway: carry on from how flat the hills are now, or they'd jump.
       const start = !glide?.isFar ? 0 : glide.at < SINK ? glide.at : (SINK * (1 - glide.at)) / (1 - SINK);
       if (!isFar) lay(spot);
-      glide = { from: { feet, ceiling, drop, fadeFrom, fadeTo }, to: spot, start, at: start, isFar };
+      glide = { from: { feet, ceiling, reach, drop, fadeFrom, fadeTo }, to: spot, start, at: start, isFar };
       return change();
     }
     glide = null;
