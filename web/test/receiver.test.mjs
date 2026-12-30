@@ -96,6 +96,10 @@ test('pairs by code, then shows the walk', async () => {
   await phone.send({ ...walk, type: 'end', steps: 120, endedAt: Date.now() });
   await phone.until(() => page.state.walk.ended);
   assert.equal(page.state.walk.steps, 120);
+  assert.equal(page.state.today.steps, 4000);
+  // Steps from the rest of the day count too, once the iPhone sends them.
+  await phone.send({ type: 'history', id: 'day', days: { [dateHere()]: 4300 }, hours: {}, workouts: [], walks: [] });
+  await phone.until(() => page.state.today.steps === 4300);
   // Supabase never sees anything readable.
   for (const { topic, box } of relay.seen) {
     assert.match(topic, /^realtime:[0-9a-f]{32}$/);

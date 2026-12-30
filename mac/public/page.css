@@ -129,7 +129,7 @@ dt { color: var(--quiet); font-size: 0.875rem; }
 dd { font-variant-numeric: tabular-nums; }
 .stats dd { font-size: 1.75rem; font-weight: 600; line-height: 1.2; letter-spacing: -0.02em; }
 /* Fits 1:23:45, so the others don't shift when the first hour is up. */
-.stats > :first-child { min-width: 6.4rem; }
+.stats > :first-child, #last-stat + div { min-width: 6.4rem; }
 .stats.stale dd { color: var(--quiet); }
 
 button { width: fit-content; padding: 0.5rem 0; border: 0; background: none; color: var(--quiet); font: inherit; text-align: start; cursor: pointer; }
@@ -362,7 +362,7 @@ button:active, nav a:active, .links a:active, .waiting a:active, fieldset label:
   dl { gap: 0.75rem 1rem; }
   footer { gap: 0.75rem 1rem; }
   .stats dd { font-size: 1.375rem; }
-  .stats > :first-child { min-width: 5rem; }
+  .stats > :first-child, #last-stat + div { min-width: 5rem; }
   /* Both clear the stats, which reach all the way across. */
   .problem { bottom: calc(clamp(1rem, 3svh, 2.25rem) + 8rem); }
   body:not([data-view=walk]) .problem { bottom: 10rem; }
@@ -443,6 +443,10 @@ button:active, nav a:active, .links a:active, .waiting a:active, fieldset label:
 /* Beside the words, where they leave it room. */
 @media (max-height: 32rem) and (min-width: 40.01rem) {
   body[data-view=walk]:has(.walk:not([hidden])) header { height: 0; }
+}
+/* The longest words would reach the menu, so they go under it. */
+@media (max-height: 32rem) and (min-width: 40.01rem) and (max-width: 80rem) {
+  .state { flex-basis: 100%; }
 }
 @media (max-height: 32rem) and (min-width: 56.01rem) {
   .with-list .headline { grid-column: 1; }

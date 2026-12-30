@@ -8,6 +8,8 @@ const ROW_GAP = 0.43; // ground units between lines
 const NEAR = 7.6; // distance to the first line
 const EYE = 4; // eye height
 const STRIDE = 0.42; // ground covered by one step
+const FOOTFALL = { radius: 0.6, force: -5.5 }; // how each step lands
+const SMALL_FOOTFALL = { radius: 1.8, force: -9 }; // wider and harder, or you'd miss it in the small window
 const LIVELY_MS = 10_000; // bright and springy when a walk starts, then calmer
 const NUDGE = 3; // smaller moves are a shaking desk, not a person
 const TAP_MS = 250;
@@ -244,6 +246,7 @@ export function createLandscape(canvas, { space, number, footer, onArrive }) {
   let feet = 0; // where the number or the chart stands
   let drop = 0; // room between the number and the valley, which the peaks grow into
   const soft = footer ? 14 : 5; // how gently, in pixels. The small window has little room.
+  const footfall = footer ? FOOTFALL : SMALL_FOOTFALL;
   let ceiling = 0; // hills and waves may cover the number's feet, and no more
   let wide = 6;
   let colGap = 0.2;
@@ -265,6 +268,7 @@ export function createLandscape(canvas, { space, number, footer, onArrive }) {
   let isStill = false;
   let stride = 0; // counts steps, so each one lands
   let wave = null; // the big one, for a milestone: how far it has rolled
+  let isNextWave = false; // another follows once it's there
   let last = null;
   let frame = null;
   let pointer = null;
@@ -423,7 +427,7 @@ export function createLandscape(canvas, { space, number, footer, onArrive }) {
         const foot = Math.floor(stride) % 2 ? 1 : -1;
         const z = NEAR + 5;
         const x = width / 2 + foot * clamp(width * 0.1, 34, 110) * (NEAR / z);
-        ground.strike(columnAt(x, z), (z - NEAR) / ROW_GAP + crossed, 0.6, -5.5 * (0.45 + 0.55 * bright));
+        ground.strike(columnAt(x, z), (z - NEAR) / ROW_GAP + crossed, footfall.radius, footfall.force * (0.45 + 0.55 * bright));
       }
     }
     if (wave !== null) {
@@ -435,7 +439,8 @@ export function createLandscape(canvas, { space, number, footer, onArrive }) {
         for (let c = 0; c < ground.cols; c++) ground.speed[row * ground.cols + c] += 2.6 * (1 - (0.7 * row) / ROWS);
       }
       if (to === ROWS) {
-        wave = null;
+        wave = isNextWave ? 0 : null;
+        isNextWave = false;
         onArrive?.();
       }
     }
@@ -472,6 +477,7 @@ export function createLandscape(canvas, { space, number, footer, onArrive }) {
     last = null;
     finger = null;
     wave = null;
+    isNextWave = false;
     speed = target;
     rise = 1;
     grown = growTo;
@@ -656,10 +662,12 @@ export function createLandscape(canvas, { space, number, footer, onArrive }) {
       growTo = 1 - Math.exp(-steps / MOUNTAINS_AT);
       change();
     },
-    /** One big wave to the horizon: every thousand steps, and at the end. */
+    /** One big wave to the horizon: at the start and the end, and every thousand steps. */
     ring() {
       if (reduced.matches || !ground || isStill) return;
-      wave = 0;
+      // Starting over would make the one on its way disappear.
+      if (wave === null) wave = 0;
+      else isNextWave = !canvas.ownerDocument.hidden;
       change();
     },
     setBroken(next) {

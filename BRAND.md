@@ -30,7 +30,7 @@ The system font (San Francisco), so there is nothing to license or load.
 
 ## Layout
 
-What the number is and whether it's live, then the count standing on the skyline, then the ground running to the edges. Time, pace and today's total sit at the bottom with "Options". The ground fades out completely before it reaches them. The page fits the screen without scrolling. Only a window that is both short and narrow, or zoomed in, scrolls, because squeezed text and bars would overlap. The horizon never jumps when the number gets longer. Options and other settings open as one panel at a time, on request.
+What the number is and whether it's live, then the count standing on the skyline, then the ground running to the edges. Time, pace and today's total sit at the bottom with "Options". When a walk ends, the day's total becomes the big number and the walk's own steps, time and pace go to the bottom. The iPhone only counts the day again when StepHum is open, so after 15 minutes the page says when: "Steps today, as of 2:15 PM". The ground fades out completely before it reaches them. The page fits the screen without scrolling. Only a window that is both short and narrow, or zoomed in, scrolls, because squeezed text and bars would overlap. The horizon never jumps when the number gets longer. Options and other settings open as one panel at a time, on request.
 
 Walk, History and Leaderboard are three views of the same landscape, chosen at the top. Each has one big figure and one horizon. When you leave Walk, the live count moves up beside its name, in ember, so it's never out of view. Changing view glides the horizon to its new place while the hills sink and rise again. Changing again halfway carries on from there, never in a jump. The title, footer and menu never move.
 
@@ -48,10 +48,10 @@ Walk, History and Leaderboard are three views of the same landscape, chosen at t
 
 - You move forward only while steps arrive, at the last pace the phone reported.
 - Bright for the first 10 seconds, then dimmer, so an hour in the corner of your eye stays comfortable.
-- Every 1,000 steps, when a phone connects and when a walk ends, one band of light rolls to the horizon and lights the sky. This is the only big moment.
+- When a walk starts and ends, every 1,000 steps and when a phone connects, one band of light rolls to the horizon and lights the sky. This is the only big moment. A second one waits for the first to arrive.
 - Touch always wins: the ground follows the finger, then ripples for a few seconds. A tap dents it.
 - A passing mouse leaves a light wake, always gentler than a tap, because people cross the page while working. Moves under 3 pixels are ignored: a walking pad shakes the desk.
-- Digits roll only when real steps arrive, and settle without bouncing. Never animate the count to look more live than it is.
+- Digits roll only when real steps arrive, and settle without bouncing. When the number starts counting something else, from a walk to the day or back, the new one fades in instead. Never animate the count to look more live than it is.
 - Ease every change. Anything that jumps in a single frame looks like lag.
 - "Pause the hills", in Options, stops the walking but not the touching. Nothing is drawn while nothing moves.
 - With Reduce Motion on, the landscape is a still picture.
@@ -62,6 +62,8 @@ Walk, History and Leaderboard are three views of the same landscape, chosen at t
 
 - It says what's wrong in a few words ("No signal for 0:17"), dims, and breaks up its lines.
 - It draws half as many lines, because at that size the rest blur together.
+- Each step lands three times as wide and harder than on the page. At the page's size you can't see it.
+- After a walk it says "Steps today", with "Last walk 2,345" beside it until it has to say when the total was counted. "Walk finished" over the day's total would pass it off as the walk's.
 - It runs on its own clock. Browsers slow the page's timers when its tab is hidden.
 - The ground runs to the bottom edge. It only fades out where there are figures below it.
 - It opens on a click, or by itself when you leave the tab if you turn that on in Options. Browsers only allow the second on a website that's playing sound, so the Mac version doesn't have it.

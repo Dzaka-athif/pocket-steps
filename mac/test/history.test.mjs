@@ -8,6 +8,7 @@ import { dateOf, openHistory } from '../history.mjs';
 import { connectPhone, newSecret, readLink } from '../phone.mjs';
 import { startPretendDatabase } from '../pretend-database.mjs';
 import { startServer } from '../server.mjs';
+import { stepsToday } from '../year.mjs';
 
 const DAY = 86_400_000;
 const ago = (days) => dateOf(new Date().setHours(12) - days * DAY);
@@ -29,10 +30,13 @@ async function withHistory(run) {
 test('keeps a year, across a restart, readable only by you', () =>
   withHistory(async ({ history, open, file }) => {
     const run = { kind: 'Run', start: Date.now() - 3 * DAY, seconds: 1800 };
-    await history.keep({ days: { [ago(1)]: 5000, [ago(300)]: 7000, [ago(400)]: 9000 }, workouts: [run] });
+    await history.keep({ days: { [ago(0)]: 900, [ago(1)]: 5000, [ago(300)]: 7000, [ago(400)]: 9000 }, workouts: [run] });
     assert.equal((await stat(file)).mode & 0o777, 0o600);
-    const { days, workouts } = await (await open()).read(null);
-    assert.deepEqual(days, { [ago(1)]: 5000, [ago(300)]: 7000 });
+    const again = await open();
+    assert.deepEqual(again.today(null), history.today(null));
+    assert.equal(again.today(null).steps, 900);
+    const { days, workouts } = await again.read(null);
+    assert.deepEqual(days, { [ago(0)]: 900, [ago(1)]: 5000, [ago(300)]: 7000 });
     assert.deepEqual(workouts, [run]);
   }));
 
@@ -48,6 +52,20 @@ test('a locked phone, which knows less, takes nothing away', () =>
     await history.keep({ days: {}, workouts: [walk] });
     assert.deepEqual((await history.read(null)).workouts, [walk], 'A workout deleted in Health should go');
   }));
+
+test('today is the higher of the phone’s day and the walk’s, and never another day’s', () => {
+  const days = (steps, sentAt = 20) => ({ days: { [ago(1)]: 9000, ...(steps && { [ago(0)]: steps }) }, sentAt });
+  const walk = (day, today, lastMessageAt = 10) => ({ day, today, lastMessageAt });
+  assert.deepEqual(stepsToday(days(4200), walk(ago(0), 4000)), { steps: 4200, at: 20 });
+  assert.deepEqual(stepsToday(days(3900), walk(ago(0), 4000)), { steps: 4000, at: 20 }, 'Asked again, and nothing new');
+  assert.deepEqual(stepsToday(days(3900), walk(ago(0), 4000, 30)), { steps: 4000, at: 30 });
+  assert.deepEqual(stepsToday(days(), walk(ago(0), 4000)), { steps: 4000, at: 10 });
+  assert.deepEqual(stepsToday(days(300), walk(ago(1), 9500, 30)), { steps: 300, at: 20 });
+  assert.equal(stepsToday({ days: { [ago(0)]: 300 } }, null), null, 'Nobody knows when that was');
+  assert.equal(stepsToday(days(), walk(ago(1), 9500)), null);
+  assert.equal(stepsToday(days(), walk(null, null)), null);
+  assert.equal(stepsToday(days(), null), null);
+});
 
 test('only shares days a leaderboard can show', () =>
   withHistory(async ({ history }) => {

@@ -13,6 +13,7 @@ const $ = (id) => document.getElementById(id);
 const STILL_MS = 6000; // steps arrive about every 2.6 seconds while walking
 const NO_STEPS_MS = 30_000; // from here on, say how long it has been
 const USUAL_PACE = 1.7; // steps per second, until the phone reports one
+const FRESH_MS = 15 * 60_000; // from here on, say when the day's steps were counted
 
 let state = null;
 let serverUp = false;
@@ -56,6 +57,7 @@ function flash() {
 }
 const roll = createDigits($('count'));
 const number = new Intl.NumberFormat(locale);
+const timeOfDay = new Intl.DateTimeFormat(locale, { hour: 'numeric', minute: '2-digit' });
 const relative = new Intl.RelativeTimeFormat(locale, { numeric: 'auto' });
 const set = (id, text) => {
   if ($(id).textContent !== text) $(id).textContent = text;
@@ -81,8 +83,6 @@ fetch(lostIcon)
   .then((response) => response.text())
   .then((svg) => (lostIcon = `data:image/svg+xml,${encodeURIComponent(svg)}`))
   .catch(() => {});
-
-const isToday = (time) => new Date(time).toDateString() === new Date().toDateString();
 
 /** The tab, and what a screen reader hears. Neither may change every second. */
 function announce(title, status, isBroken = false) {
@@ -164,21 +164,30 @@ function renderWalk(walk, now) {
   const sinceSteps = walk.lastStepAt === null ? null : now - walk.lastStepAt;
   const isLost = !serverUp || (!walk.ended && silent > lateMs);
   const isMoving = !isLost && !walk.ended && sinceSteps !== null && sinceSteps < STILL_MS;
-  const steps = number.format(walk.steps);
+  // After a walk, the big number is the whole day's. Pretend steps never count towards one.
+  const isDay = walk.ended && !walk.pretend && Boolean(state.today);
+  const shown = isDay ? state.today.steps : walk.steps;
+  // The iPhone only counts the day again when StepHum is open, and you may have walked since.
+  const isOld = isDay && now - state.today.at > FRESH_MS;
+  const countedAt = isOld ? timeOfDay.format(state.today.at) : '';
+  const dayWords = isOld ? `Steps today, as of ${countedAt}` : 'Steps today';
+  const counted = isDay ? 'day' : walk.id;
+  const steps = number.format(shown);
+  const titleSteps = `${steps} ${isOld ? `at ${countedAt}` : isDay ? 'today' : 'steps'}`;
 
   phoneSeen = false;
   set('steps', steps);
-  roll(steps);
-  land.setSteps(walk.steps);
+  roll(steps, counted);
+  land.setSteps(shown);
   $('count').classList.toggle('one', steps.startsWith('1'));
   $('walk').classList.toggle('short', steps.length < 6);
   $('walk').classList.toggle('long', steps.length > 6);
   const what = walk.pretend ? 'Pretend steps' : 'Steps';
-  set('unit', `${what} ${walk.ended ? 'in your last walk' : 'this walk'}`);
+  set('unit', isDay ? dayWords : `${what} ${walk.ended ? 'in your last walk' : 'this walk'}`);
 
   const isStalled = !isMoving && sinceSteps > NO_STEPS_MS;
   let status = 'Connected, no new steps';
-  if (walk.ended) status = `Finished ${since(now - walk.endedAt)}. Tap Start walk on your iPhone to go again.`;
+  if (walk.ended) status = `${isDay ? 'Walk finished' : 'Finished'} ${since(now - walk.endedAt)}. Tap Start walk on your iPhone to go again.`;
   else if (sinceSteps === null) status = 'Live, waiting for your first steps';
   else if (isMoving) status = 'Live';
   else if (isStalled) status = `Connected, but no new steps for ${clock(sinceSteps)}`;
@@ -195,8 +204,8 @@ function renderWalk(walk, now) {
       `for ${clock(silent)}`,
     );
   }
-  if (isLost) announce(`No signal · ${steps} steps`, serverUp ? 'No word from your iPhone' : place.lost, true);
-  else if (walk.ended) announce(`Finished · ${steps} steps`, 'Walk finished');
+  if (isLost) announce(`No signal · ${titleSteps}`, serverUp ? 'No word from your iPhone' : place.lost, true);
+  else if (walk.ended) announce(`Finished · ${titleSteps}`, `Walk finished, ${number.format(walk.steps)} steps`);
   else if (isStalled) announce(`Still · ${steps} steps`, 'No new steps');
   else announce(`${steps} steps`, 'Live');
 
@@ -206,6 +215,7 @@ function renderWalk(walk, now) {
   land.setBroken(isLost);
   // A clock that keeps running would say everything is fine.
   const until = walk.ended ? walk.endedAt : isLost ? walk.lastMessageAt : now;
+  set('time-name', isDay ? 'Walk time' : 'Time');
   set('time', clock(until - walk.startedAt));
   const minutes = (until - walk.startedAt) / 60_000;
   const perMinute = walk.ended ? (minutes >= 1 ? walk.steps / minutes : 0) : isMoving && walk.cadence * 60;
@@ -214,19 +224,25 @@ function renderWalk(walk, now) {
 
   let words = isMoving ? 'Live' : 'No new steps';
   if (isLost) words = serverUp ? `No signal for ${clock(silent)}` : place.lost;
-  else if (walk.ended) words = 'Walk finished';
+  else if (walk.ended) words = isDay ? dayWords : 'Walk finished';
   else if (sinceSteps === null) words = 'Waiting for your first steps';
   else if (isStalled) words = `No new steps for ${clock(sinceSteps)}`;
+  let extra = isMoving && perMinute ? `${number.format(Math.round(perMinute))} a minute` : '';
+  // The day's total always says what it is. Once that includes a time, there's no room for more.
+  if (isDay) extra = isLost ? 'Steps today' : isOld ? '' : `Last walk ${number.format(walk.steps)}`;
   small?.show({
     number: steps,
+    what: counted,
     words,
     // Only next to "Live". After "No new steps" it would look like how long you've stood still.
     clock: isMoving ? clock(until - walk.startedAt) : '',
-    extra: isMoving && perMinute ? `${number.format(Math.round(perMinute))} a minute` : '',
+    extra,
     isLive: isMoving,
     isStale: isLost,
   });
-  $('today-stat').hidden = walk.ended && !isToday(walk.endedAt);
+  $('today-stat').hidden = walk.ended;
+  $('last-stat').hidden = !isDay;
+  set('last', number.format(walk.steps));
   set('today', walk.today === null ? '–' : number.format(walk.today));
 
   set('updated', sinceSteps === null ? '–' : ago(sinceSteps));
@@ -307,9 +323,10 @@ function hear(now) {
   const next = { id: state.walk?.id, steps: state.walk?.steps, ended: state.walk?.ended, phone: state.phoneConnected };
   if (previous) {
     const isSameWalk = next.id && next.id === previous.id;
-    // One big wave for every thousand steps, when a phone connects, and when a walk ends.
+    // One big wave when a walk starts and ends, for every thousand steps, and when a phone connects.
+    const isStart = next.id && next.id !== previous.id && !next.ended;
     const isMilestone = isSameWalk && Math.floor(next.steps / 1000) > Math.floor(previous.steps / 1000);
-    if (isMilestone || (isSameWalk && next.ended && !previous.ended) || (!next.id && next.phone && !previous.phone)) land.ring();
+    if (isStart || isMilestone || (isSameWalk && next.ended && !previous.ended) || (!next.id && next.phone && !previous.phone)) land.ring();
   }
   previous = next;
 }

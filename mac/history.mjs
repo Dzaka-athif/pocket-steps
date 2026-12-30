@@ -5,7 +5,7 @@
 import { chmod, mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { defaultDataDir } from './pairing.mjs';
-import { addToYear, emptyYear, recentDays, wholeYear } from './year.mjs';
+import { addToYear, emptyYear, recentDays, stepsToday, wholeYear } from './year.mjs';
 
 export { dateOf } from './year.mjs';
 
@@ -47,6 +47,7 @@ export async function openHistory({ dir = defaultDataDir, logDir }) {
     },
 
     recentDays: () => recentDays(saved),
+    today: (current) => stepsToday(saved, current),
 
     /** Everything to show. `current` is the walk on the page, which may still be going. */
     async read(current) {
@@ -77,8 +78,8 @@ function summary(text) {
 
 async function load(file) {
   try {
-    const { days, hours, workouts } = JSON.parse(await readFile(file, 'utf8'));
-    return { days: days ?? {}, hours: hours ?? {}, workouts: Array.isArray(workouts) ? workouts : [] };
+    const { days, hours, workouts, sentAt } = JSON.parse(await readFile(file, 'utf8'));
+    return { days: days ?? {}, hours: hours ?? {}, workouts: Array.isArray(workouts) ? workouts : [], sentAt };
   } catch (error) {
     if (error.code === 'ENOENT' || error instanceof SyntaxError || error instanceof TypeError) return emptyYear();
     throw error;

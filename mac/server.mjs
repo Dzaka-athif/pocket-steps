@@ -47,6 +47,7 @@ export async function startServer({
     return {
       phoneConnected: phone !== null,
       walk,
+      today: history.today(walk),
       paired: pairing.isPaired,
       phoneName: pairing.phoneName,
       hasLeaderboard: true,

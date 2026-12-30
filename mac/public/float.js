@@ -55,8 +55,8 @@ export async function openFloat({ isStill, onClose }) {
     view,
     land,
     close: () => view.close(),
-    /** `number` is the count as text, or empty when there's no walk. */
-    show({ number, words, clock = '', extra = '', isLive = false, isStale = false }) {
+    /** `number` is the count as text, or empty when there's no walk. `what` is what it counts. */
+    show({ number, what, words, clock = '', extra = '', isLive = false, isStale = false }) {
       page.body.classList.toggle('stale', isStale);
       page.body.classList.toggle('empty', !number);
       count.classList.toggle('one', number.startsWith('1'));
@@ -67,7 +67,7 @@ export async function openFloat({ isStill, onClose }) {
       set(time, clock);
       set(detail, extra);
       set(steps, number && `${number} steps`);
-      if (number) roll(number);
+      if (number) roll(number, what);
     },
   };
 }

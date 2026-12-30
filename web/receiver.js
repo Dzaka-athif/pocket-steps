@@ -4,7 +4,7 @@
 import { openBoards, Refusal } from './boards.js';
 import { agree, codeKeys, fromBase64URL, newCode, newPair, openLine, pairingLink, seal, toBase64URL, unseal } from './link.js';
 import { applyMessage, parseMessage, startWalk } from './walk.js';
-import { addToYear, emptyYear, recentDays, wholeYear } from './year.js';
+import { addToYear, emptyYear, recentDays, stepsToday, wholeYear } from './year.js';
 
 const CODE_MS = 5 * 60_000;
 const QUIET_MS = 25_000; // the iPhone says something at least every 10 seconds while it hears this page
@@ -71,6 +71,7 @@ export async function openReceiver({ project, store, onState, onUp, onDown, tell
     onState({
       phoneConnected: isConnected(),
       walk,
+      today: stepsToday(year, walk),
       paired: link !== null,
       hasLeaderboard: true,
       hasHistory: true,

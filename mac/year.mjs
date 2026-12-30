@@ -30,6 +30,7 @@ export function addToYear(saved, { days, hours = {}, workouts }) {
     days: since(first, all),
     hours: since(first, byHour),
     workouts: workouts?.length ? workouts : saved.workouts,
+    sentAt: Date.now(),
   };
 }
 
@@ -37,6 +38,18 @@ export function addToYear(saved, { days, hours = {}, workouts }) {
 export function recentDays(saved) {
   const now = new Date();
   return since(dateOf(new Date(now.getFullYear(), now.getMonth() - 1, 1)), saved.days);
+}
+
+/** Steps so far today and when they were counted, like { steps: 8123, at: 1798592400000 }. From whichever
+    knows more: the day the phone sent or the walk on the page. Null until one of them is about today. */
+export function stepsToday(saved, current) {
+  const today = dateOf(Date.now());
+  const counts = [];
+  // A year saved before these times were kept has none.
+  if (saved.sentAt && Number.isFinite(saved.days[today])) counts.push({ steps: saved.days[today], at: saved.sentAt });
+  if (current?.day === today && Number.isFinite(current.today)) counts.push({ steps: current.today, at: current.lastMessageAt });
+  if (!counts.length) return null;
+  return { steps: Math.max(...counts.map((it) => it.steps)), at: Math.max(...counts.map((it) => it.at)) };
 }
 
 /** Everything to show. `current` is the walk on the page, and `walks` the ones counted by StepHum. */

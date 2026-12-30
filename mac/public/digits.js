@@ -1,5 +1,5 @@
 // The big number. Only the digits that changed roll, from the right, and only
-// when real steps arrive.
+// when real steps arrive. When it starts counting something else, it fades in instead.
 
 const DURATION = 460;
 const SETTLE = 'cubic-bezier(0.2, 0.9, 0.25, 1.015)';
@@ -9,15 +9,20 @@ export function createDigits(element) {
   const view = page.defaultView;
   const reduced = view.matchMedia('(prefers-reduced-motion: reduce)');
   let shown = '';
+  let counting = null;
 
   const face = (text) => {
     const span = page.createElement('span');
     span.textContent = text;
     return span;
   };
-  return (text) => {
+  /** `what` tells one count from another, such as a walk's from the day's. */
+  return (text, what) => {
+    const isOther = what !== counting;
+    counting = what;
     if (text === shown) return;
-    const isFirst = !shown || page.hidden || reduced.matches;
+    const isFirst = !shown || isOther || page.hidden || reduced.matches;
+    if (shown && isOther && !reduced.matches) element.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 240, easing: 'ease-out' });
     // Match digits up from the right, so 999 to 1,000 rolls the ones people expect.
     const old = shown.padStart(text.length, ' ');
     const before = [...element.children];
